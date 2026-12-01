@@ -38,8 +38,12 @@ export default function FilesPage() {
   const { push } = useToast();
 
   useEffect(() => {
-    getFiles(category, search).then(setFiles);
-  }, [category, search]);
+    getFiles(category, search)
+      .then(setFiles)
+      .catch((error) => {
+        push({ kind: "error", title: "Could not load files", description: error instanceof Error ? error.message : "Please try again." });
+      });
+  }, [category, search, push]);
 
   const { page, setPage, totalPages, pageItems, totalItems, pageSize } = usePagination(files, 10);
 

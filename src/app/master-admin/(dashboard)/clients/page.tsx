@@ -15,7 +15,7 @@ export default function ClientsPage() {
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    getClients().then(setClients);
+    getClients().then(setClients).catch(() => setClients([]));
   }, []);
 
   const filtered = clients.filter(

@@ -1,10 +1,21 @@
+"use client";
+
 import Image from "next/image";
 import { MapPin } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import type { PortfolioItem } from "@/data/portfolio";
 
-export function PortfolioCard({ item }: { item: PortfolioItem }) {
+export function PortfolioCard({ item, index = 0 }: { item: PortfolioItem; index?: number }) {
+  const reduced = useReducedMotion();
+
   return (
-    <article className="group flex h-full animate-fade-in flex-col overflow-hidden rounded-2xl border border-black/[0.08] bg-white transition-shadow duration-300 hover:shadow-xl hover:shadow-black/[0.07]">
+    <motion.article
+      initial={reduced ? false : { opacity: 0, y: 16 }}
+      animate={reduced ? undefined : { opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, delay: Math.min(index * 0.05, 0.25), ease: [0.16, 1, 0.3, 1] }}
+      whileHover={reduced ? undefined : { y: -5 }}
+      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-black/[0.08] bg-white transition-shadow duration-300 hover:border-brand-red/25 hover:shadow-xl hover:shadow-black/[0.08]"
+    >
       <div className="relative aspect-[4/3] overflow-hidden bg-brand-gray">
         <Image
           src={item.image}
@@ -12,6 +23,10 @@ export function PortfolioCard({ item }: { item: PortfolioItem }) {
           fill
           sizes="(min-width: 1280px) 400px, (min-width: 1024px) 31vw, (min-width: 640px) 46vw, 92vw"
           className="object-cover transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:group-hover:scale-100"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100"
         />
       </div>
 
@@ -35,6 +50,6 @@ export function PortfolioCard({ item }: { item: PortfolioItem }) {
           </p>
         )}
       </div>
-    </article>
+    </motion.article>
   );
 }

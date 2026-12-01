@@ -2,17 +2,17 @@ import { cn } from "@/lib/utils";
 import type { Priority } from "@/lib/types";
 
 const styles: Record<Priority, string> = {
-  LOW: "bg-neutral-100 text-neutral-500",
-  MEDIUM: "bg-blue-50 text-blue-600",
-  HIGH: "bg-orange-50 text-orange-600",
-  URGENT: "bg-red-50 text-brand-red",
+  LOW: "bg-surface-2 text-muted",
+  MEDIUM: "bg-info-soft text-info",
+  HIGH: "bg-warning-soft text-warning",
+  URGENT: "bg-danger-soft text-danger",
 };
 
 const dots: Record<Priority, string> = {
-  LOW: "bg-neutral-400",
-  MEDIUM: "bg-blue-500",
-  HIGH: "bg-orange-500",
-  URGENT: "bg-brand-red",
+  LOW: "bg-subtle",
+  MEDIUM: "bg-info",
+  HIGH: "bg-warning",
+  URGENT: "bg-danger",
 };
 
 export function PriorityBadge({ priority, className }: { priority: Priority; className?: string }) {

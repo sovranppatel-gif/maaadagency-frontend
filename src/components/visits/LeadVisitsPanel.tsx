@@ -72,7 +72,7 @@ export function LeadVisitsPanel({
         <button
           type="button"
           onClick={() => setScheduleOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-red px-3.5 py-2 text-xs font-bold text-white hover:bg-red-700"
+          className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3.5 py-2 text-xs font-bold text-accent-fg transition-colors hover:bg-accent-hover"
         >
           <Plus className="h-3.5 w-3.5" />
           Schedule Visit
@@ -136,10 +136,10 @@ export function LeadVisitsPanel({
                       <button type="button" onClick={() => setRescheduleTarget(visit)} className="rounded-lg border border-black/10 px-2.5 py-1 text-xs font-semibold text-neutral-700 hover:bg-neutral-50">
                         Reschedule
                       </button>
-                      <button type="button" onClick={() => setCompleteTarget(visit)} className="rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-800">
+                      <button type="button" onClick={() => setCompleteTarget(visit)} className="rounded-control bg-success px-2.5 py-1 text-xs font-semibold text-accent-fg transition-opacity hover:opacity-90">
                         Mark Done
                       </button>
-                      <button type="button" onClick={() => setCancelTarget(visit)} className="rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-brand-red hover:bg-red-50">
+                      <button type="button" onClick={() => setCancelTarget(visit)} className="rounded-control border border-danger/30 bg-danger-soft px-2.5 py-1 text-xs font-semibold text-danger transition-opacity hover:opacity-90">
                         Cancel
                       </button>
                     </>

@@ -94,36 +94,36 @@ export function QuotationList({ audience }: { audience: "admin" | "employee" }) 
     <div className="space-y-5">
       <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm text-neutral-500">Search, review, and track quotation versions independently of lead and work status.</p>
+          <p className="text-sm text-muted">Search, review, and track quotation versions independently of lead and work status.</p>
         </div>
-        <Link href={`${audience === "admin" ? "/master-admin" : "/employee"}/quotations/new`} className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-red px-4 py-2.5 text-sm font-bold text-white hover:bg-red-800">
+        <Link href={`${audience === "admin" ? "/master-admin" : "/employee"}/quotations/new`} className="inline-flex items-center justify-center gap-2 rounded-control bg-accent px-4 py-2.5 text-sm font-bold text-accent-fg transition-colors hover:bg-accent-hover">
           <FilePlus2 className="h-4 w-4" /> New quotation
         </Link>
       </section>
 
       {(expiringSoon > 0 || expired > 0) && (
-        <section className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-2.5 text-amber-950">
+        <section className="flex flex-col gap-3 rounded-card border border-warning/30 bg-warning-soft p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5 text-warning">
             <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
             <div className="text-sm">
               <p className="font-bold">Quotation expiry reminder</p>
-              <p className="mt-0.5 text-xs text-amber-800">
+              <p className="mt-0.5 text-xs opacity-90">
                 {expiringSoon} sent quote(s) expire in the next 7 days · {expired} sent quote(s) are past their validity date.
               </p>
             </div>
           </div>
-          <button type="button" onClick={() => changeFilter(() => setExpiringOnly((value) => !value))} className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100">
+          <button type="button" onClick={() => changeFilter(() => setExpiringOnly((value) => !value))} className="shrink-0 rounded-control border border-warning/40 bg-surface px-3 py-2 text-xs font-bold text-fg transition-colors hover:bg-surface-2">
             {expiringOnly ? "Show all quotes" : "Show expiring"}
           </button>
         </section>
       )}
 
-      <section className="flex flex-col gap-3 rounded-2xl border border-black/6 bg-white p-3 shadow-sm sm:flex-row sm:flex-wrap sm:items-center sm:p-4">
-        <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-neutral-100 px-3 py-2.5 sm:min-w-56">
-          <Search className="h-4 w-4 shrink-0 text-neutral-400" />
-          <input value={search} onChange={(event) => changeFilter(() => setSearch(event.target.value))} placeholder="Search number, client, or lead…" aria-label="Search quotations" className="w-full bg-transparent text-sm outline-none placeholder:text-neutral-400" />
+      <section className="flex flex-col gap-3 rounded-card border border-border bg-surface p-3 sm:flex-row sm:flex-wrap sm:items-center sm:p-4">
+        <label className="flex min-w-0 flex-1 items-center gap-2 rounded-control border border-border bg-surface-2 px-3 py-2 sm:min-w-56">
+          <Search className="h-4 w-4 shrink-0 text-subtle" />
+          <input value={search} onChange={(event) => changeFilter(() => setSearch(event.target.value))} placeholder="Search number, client, or lead…" aria-label="Search quotations" className="w-full bg-transparent text-sm text-fg outline-none placeholder:text-subtle" />
         </label>
-        <select value={status} onChange={(event) => changeFilter(() => setStatus(event.target.value as QuotationStatus | "All"))} aria-label="Filter quotations by status" disabled={expiringOnly} className="rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm text-neutral-700 disabled:bg-neutral-100">
+        <select value={status} onChange={(event) => changeFilter(() => setStatus(event.target.value as QuotationStatus | "All"))} aria-label="Filter quotations by status" disabled={expiringOnly} className="rounded-control border border-border bg-surface px-3 py-2 text-sm text-fg disabled:bg-surface-2">
           {statuses.map((item) => <option key={item} value={item}>{item === "All" ? "All statuses" : item.replaceAll("_", " ")}</option>)}
         </select>
       </section>

@@ -20,8 +20,12 @@ export default function ServicesPage() {
   const { push } = useToast();
 
   useEffect(() => {
-    getServices().then(setServices);
-  }, []);
+    getServices()
+      .then(setServices)
+      .catch((error) => {
+        push({ kind: "error", title: "Could not load services", description: error instanceof Error ? error.message : "Please try again." });
+      });
+  }, [push]);
 
   async function handleToggle(id: string) {
     const updated = await toggleServiceStatus(id);

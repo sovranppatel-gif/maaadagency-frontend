@@ -20,7 +20,7 @@ const styles: Record<string, string> = {
   SUBMITTED: "bg-cyan-50 text-cyan-700 ring-cyan-600/15",
   CHANGES_REQUESTED: "bg-orange-50 text-orange-700 ring-orange-600/15",
   APPROVED: "bg-emerald-50 text-emerald-700 ring-emerald-600/15",
-  COMPLETED: "bg-neutral-800 text-white ring-neutral-800/15",
+  COMPLETED: "bg-surface-2 text-fg ring-border-strong",
 
   // Project statuses
   Planning: "bg-neutral-100 text-neutral-600 ring-neutral-500/15",

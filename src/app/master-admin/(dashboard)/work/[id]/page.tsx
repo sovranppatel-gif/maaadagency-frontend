@@ -32,13 +32,34 @@ export default function WorkDetailPage({ params }: { params: Promise<{ id: strin
   const [work, setWork] = useState<Work | null | undefined>(undefined);
   const [assignOpen, setAssignOpen] = useState(false);
   const [revisionOpen, setRevisionOpen] = useState(false);
+  const [error, setError] = useState("");
   const { push } = useToast();
   const { employeeById } = useDirectory();
 
   useEffect(() => {
-    getWork(id).then((data) => setWork(data ?? null));
+    let active = true;
+    getWork(id)
+      .then((data) => {
+        if (!active) return;
+        setError("");
+        setWork(data ?? null);
+      })
+      .catch((reason: unknown) => {
+        if (!active) return;
+        setError(reason instanceof Error ? reason.message : "Failed to load work item.");
+      });
+    return () => {
+      active = false;
+    };
   }, [id]);
 
+  if (error) {
+    return (
+      <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        {error}
+      </div>
+    );
+  }
   if (work === null) notFound();
   if (work === undefined) {
     return <div className="py-20 text-center text-sm text-neutral-400">Loading work…</div>;
@@ -118,7 +139,7 @@ export default function WorkDetailPage({ params }: { params: Promise<{ id: strin
               <button
                 type="button"
                 onClick={() => setRevisionOpen(true)}
-                className="flex items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-sm font-bold text-orange-700 hover:bg-orange-100"
+                className="flex items-center gap-2 rounded-control border border-warning/30 bg-warning-soft px-4 py-2 text-sm font-bold text-warning transition-opacity hover:opacity-90"
               >
                 <MessageSquareWarning className="h-4 w-4" />
                 Request Changes
@@ -126,7 +147,7 @@ export default function WorkDetailPage({ params }: { params: Promise<{ id: strin
               <button
                 type="button"
                 onClick={handleApprove}
-                className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700"
+                className="flex items-center gap-2 rounded-control bg-success px-4 py-2 text-sm font-bold text-accent-fg transition-opacity hover:opacity-90"
               >
                 <ThumbsUp className="h-4 w-4" />
                 Approve Work
@@ -137,7 +158,7 @@ export default function WorkDetailPage({ params }: { params: Promise<{ id: strin
             <button
               type="button"
               onClick={handleMarkCompleted}
-              className="flex items-center gap-2 rounded-xl bg-neutral-900 px-4 py-2 text-sm font-bold text-white hover:bg-neutral-800"
+              className="flex items-center gap-2 rounded-control bg-accent px-4 py-2 text-sm font-bold text-accent-fg transition-colors hover:bg-accent-hover"
             >
               <CheckCircle2 className="h-4 w-4" />
               Mark Completed
@@ -253,7 +274,7 @@ export default function WorkDetailPage({ params }: { params: Promise<{ id: strin
               <CardHeader title="Revision History" />
               <ul className="space-y-3">
                 {work.revisionHistory.map((r) => (
-                  <li key={r.id} className="rounded-xl border border-orange-100 bg-orange-50/50 p-3">
+                  <li key={r.id} className="rounded-control border border-warning/25 bg-warning-soft/50 p-3">
                     <div className="flex items-center justify-between">
                       <PriorityBadge priority={r.priority} />
                       <span className="text-xs text-neutral-400">{formatDateTime(r.requestedAt)}</span>

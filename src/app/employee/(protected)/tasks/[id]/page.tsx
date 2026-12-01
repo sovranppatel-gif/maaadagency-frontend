@@ -5,6 +5,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ArrowLeft, CalendarDays, FileText, Loader2, Play, Save, Send } from "lucide-react";
 import { getWork, submitWork, updateWorkProgress } from "@/lib/api/works";
+import { PriorityBadge } from "@/components/master-admin/ui/PriorityBadge";
+import { StatusBadge } from "@/components/master-admin/ui/StatusBadge";
 import { formatDate, formatDateTime } from "@/lib/format";
 import type { Work } from "@/lib/types";
 
@@ -155,27 +157,27 @@ export default function EmployeeTaskDetailPage({ params }: { params: Promise<{ i
             <h1 className="mt-1 text-xl font-extrabold text-neutral-900 sm:text-2xl">{work.title}</h1>
             <p className="mt-2 text-sm text-neutral-500">{work.clientName}{work.project?.name ? ` · ${work.project.name}` : ""}</p>
           </div>
-          <span className="w-fit rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-bold text-neutral-700">{work.status.replaceAll("_", " ")}</span>
+          <StatusBadge status={work.status} />
         </div>
 
-        {isOverdue && <p className="mt-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-800"><AlertTriangle className="h-4 w-4" /> This task is overdue.</p>}
+        {isOverdue && <p className="mt-4 flex items-center gap-2 rounded-card border border-danger/30 bg-danger-soft px-3 py-2.5 text-sm font-semibold text-danger"><AlertTriangle className="h-4 w-4" /> This task is overdue.</p>}
 
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl bg-neutral-50 p-3">
-            <p className="text-[11px] font-semibold text-neutral-400">Priority</p>
-            <p className="mt-1 text-sm font-bold text-neutral-800">{work.priority}</p>
+          <div className="rounded-control border border-border bg-surface-2/60 p-3">
+            <p className="label-caps text-[10px]">Priority</p>
+            <div className="mt-1.5"><PriorityBadge priority={work.priority} /></div>
           </div>
-          <div className="rounded-xl bg-neutral-50 p-3">
-            <p className="text-[11px] font-semibold text-neutral-400">Deadline</p>
-            <p className="mt-1 flex items-center gap-1.5 text-sm font-bold text-neutral-800"><CalendarDays className="h-3.5 w-3.5" />{formatDate(work.deadline)}</p>
+          <div className="rounded-control border border-border bg-surface-2/60 p-3">
+            <p className="label-caps text-[10px]">Deadline</p>
+            <p className="mt-1 flex items-center gap-1.5 font-num text-sm font-bold text-fg"><CalendarDays className="h-3.5 w-3.5 text-muted" />{formatDate(work.deadline)}</p>
           </div>
-          <div className="rounded-xl bg-neutral-50 p-3">
-            <p className="text-[11px] font-semibold text-neutral-400">Service</p>
-            <p className="mt-1 text-sm font-bold text-neutral-800">{work.service}</p>
+          <div className="rounded-control border border-border bg-surface-2/60 p-3">
+            <p className="label-caps text-[10px]">Service</p>
+            <p className="mt-1 text-sm font-bold text-fg">{work.service}</p>
           </div>
-          <div className="rounded-xl bg-neutral-50 p-3">
-            <p className="text-[11px] font-semibold text-neutral-400">Progress</p>
-            <p className="mt-1 text-sm font-bold text-neutral-800">{work.progress}%</p>
+          <div className="rounded-control border border-border bg-surface-2/60 p-3">
+            <p className="label-caps text-[10px]">Progress</p>
+            <p className="mt-1 font-num text-sm font-bold text-fg">{work.progress}%</p>
           </div>
         </div>
 
@@ -196,31 +198,31 @@ export default function EmployeeTaskDetailPage({ params }: { params: Promise<{ i
               <p className="mt-1 text-sm text-neutral-500">Progress updates are recorded in the task activity history.</p>
             </div>
             {canStart && (
-              <button type="button" onClick={startWork} disabled={savingAction !== null} className="inline-flex items-center gap-2 rounded-xl bg-neutral-950 px-4 py-2.5 text-sm font-bold text-white hover:bg-neutral-800 disabled:opacity-60">
+              <button type="button" onClick={startWork} disabled={savingAction !== null} className="inline-flex items-center gap-2 rounded-control bg-accent px-4 py-2.5 text-sm font-bold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-60">
                 {savingAction === "start" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
                 {work.status === "CHANGES_REQUESTED" ? "Resume work" : "Start work"}
               </button>
             )}
           </div>
           <div className="space-y-2">
-            <label htmlFor="work-progress" className="flex items-center justify-between text-xs font-semibold text-neutral-600">
-              <span>Progress</span><span>{draft.progress}%</span>
+            <label htmlFor="work-progress" className="flex items-center justify-between text-xs font-semibold text-muted">
+              <span>Progress</span><span className="font-num text-fg">{draft.progress}%</span>
             </label>
-            <input id="work-progress" type="range" min={0} max={100} step={5} value={draft.progress} onChange={(event) => updateDraft({ progress: Number(event.target.value) })} className="w-full accent-red-700" />
+            <input id="work-progress" type="range" min={0} max={100} step={5} value={draft.progress} onChange={(event) => updateDraft({ progress: Number(event.target.value) })} className="w-full accent-accent" />
           </div>
-          <label className="block text-xs font-semibold text-neutral-600">
+          <label className="block text-xs font-semibold text-muted">
             Progress note
-            <textarea maxLength={2000} rows={2} value={draft.progressNote} onChange={(event) => updateDraft({ progressNote: event.target.value })} placeholder="What changed since the last update?" className="mt-1.5 w-full rounded-xl border border-black/10 px-3 py-2.5 text-sm font-normal text-neutral-800" />
+            <textarea maxLength={2000} rows={2} value={draft.progressNote} onChange={(event) => updateDraft({ progressNote: event.target.value })} placeholder="What changed since the last update?" className="mt-1.5 w-full rounded-control border border-border bg-surface px-3 py-2.5 text-sm font-normal text-fg" />
           </label>
-          <div className="space-y-3 rounded-xl bg-neutral-50 p-3.5">
-            <label className="flex items-center gap-2 text-sm font-semibold text-neutral-700">
-              <input type="checkbox" checked={draft.blocked} onChange={(event) => updateDraft({ blocked: event.target.checked, blockedReason: event.target.checked ? draft.blockedReason : "" })} className="h-4 w-4 accent-red-700" />
+          <div className="space-y-3 rounded-control border border-border bg-surface-2/60 p-3.5">
+            <label className="flex items-center gap-2 text-sm font-semibold text-fg">
+              <input type="checkbox" checked={draft.blocked} onChange={(event) => updateDraft({ blocked: event.target.checked, blockedReason: event.target.checked ? draft.blockedReason : "" })} className="h-4 w-4 accent-accent" />
               This task is blocked
             </label>
             {draft.blocked && (
-              <label className="block text-xs font-semibold text-neutral-600">
+              <label className="block text-xs font-semibold text-muted">
                 Blocked reason
-                <textarea required maxLength={1000} rows={2} value={draft.blockedReason} onChange={(event) => updateDraft({ blockedReason: event.target.value })} className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm font-normal text-neutral-800" />
+                <textarea required maxLength={1000} rows={2} value={draft.blockedReason} onChange={(event) => updateDraft({ blockedReason: event.target.value })} className="mt-1.5 w-full rounded-control border border-border bg-surface px-3 py-2.5 text-sm font-normal text-fg" />
               </label>
             )}
           </div>
@@ -266,7 +268,7 @@ export default function EmployeeTaskDetailPage({ params }: { params: Promise<{ i
           <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
             File attachments are unavailable in this flow: the current upload storage is local/public, and Vercel uses temporary storage. The report can be submitted without files; no upload is presented as durable or private.
           </p>
-          <button type="submit" disabled={savingAction !== null || !reportSummary.trim()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-800 disabled:opacity-60">
+          <button type="submit" disabled={savingAction !== null || !reportSummary.trim()} className="inline-flex items-center justify-center gap-2 rounded-control bg-accent px-4 py-2.5 text-sm font-bold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-60">
             {savingAction === "submit" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             Submit for Admin review
           </button>

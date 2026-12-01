@@ -17,7 +17,7 @@ export default function ProjectsPage() {
   const [status, setStatus] = useState<ProjectStatus | "All">("All");
 
   useEffect(() => {
-    getProjects().then(setProjects);
+    getProjects().then(setProjects).catch(() => setProjects([]));
   }, []);
 
   const filtered = projects.filter((p) => {

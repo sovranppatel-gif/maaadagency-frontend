@@ -2,8 +2,18 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { FilePlus2 } from "lucide-react";
-import { getQuotationsPage, formatPaise, formatQuotationDate, type Quotation } from "@/lib/api/quotations";
+import { CheckCircle2, FilePlus2 } from "lucide-react";
+import { Card } from "@/components/master-admin/ui/Card";
+import { formatPaise, formatQuotationDate, getQuotationsPage, type CustomerDecisionStatus, type Quotation } from "@/lib/api/quotations";
+
+function decisionBadge(status?: CustomerDecisionStatus) {
+  const effective = status ?? "NOT_SENT";
+  if (effective === "ACCEPTED") return { label: "Customer Accepted", cls: "bg-success-soft text-success" };
+  if (effective === "REJECTED") return { label: "Customer Rejected", cls: "bg-danger-soft text-danger" };
+  if (effective === "CHANGES_REQUESTED") return { label: "Changes Requested", cls: "bg-warning-soft text-warning" };
+  if (effective === "SENT") return { label: "Awaiting Customer", cls: "bg-info-soft text-info" };
+  return { label: "Not Sent", cls: "bg-surface-2 text-muted" };
+}
 
 export function LeadQuotationPanel({
   leadId,
@@ -37,33 +47,48 @@ export function LeadQuotationPanel({
   }, [leadId]);
 
   return (
-    <section className="space-y-3 rounded-2xl border border-black/6 bg-white p-4 shadow-sm sm:p-5">
+    <Card padded={false} className="space-y-3 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-extrabold text-neutral-900">Linked quotations</h2>
-          <p className="mt-1 text-xs text-neutral-500">Quotation status is tracked separately from Lead sales status.</p>
+          <h2 className="text-sm font-extrabold text-fg">Linked quotations &amp; customer acceptance</h2>
+          <p className="mt-1 text-xs text-muted">Internal approval, customer decision, and Work Order conversion are tracked independently.</p>
         </div>
-        <Link href={`${root}/quotations/new?leadId=${encodeURIComponent(leadId)}`} className="inline-flex items-center gap-1.5 rounded-xl border border-black/10 px-3 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50">
-          <FilePlus2 className="h-3.5 w-3.5" /> New quote
+        <Link href={`${root}/quotations/new?leadId=${encodeURIComponent(leadId)}`} className="inline-flex items-center gap-1.5 rounded-control border border-border bg-surface px-3 py-2 text-xs font-bold text-fg transition-colors hover:bg-surface-2">
+          <FilePlus2 className="h-3.5 w-3.5" aria-hidden /> New quote
         </Link>
       </div>
 
-      {error && <p role="status" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">{error}</p>}
-      {loading ? <p className="py-3 text-sm text-neutral-400">Loading quotations…</p> : quotations.length === 0 ? (
-        <p className="rounded-xl bg-neutral-50 px-4 py-5 text-sm text-neutral-500">No quotations linked to this lead.</p>
+      {error && <p role="status" className="rounded-control bg-warning-soft p-3 text-xs text-warning">{error}</p>}
+      {loading ? <p className="py-3 text-sm text-muted">Loading quotations…</p> : quotations.length === 0 ? (
+        <p className="rounded-control border border-border bg-surface-2/60 px-4 py-5 text-sm text-muted">No quotations linked to this lead.</p>
       ) : (
-        <ul className="divide-y divide-black/5">
-          {quotations.map((quote) => (
-            <li key={quote.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <Link href={`${root}/quotations/${quote.id}`} className="font-semibold text-neutral-800 hover:text-red-700">
-                {quote.quotationNumber} · v{quote.version} · {quote.status.replaceAll("_", " ")}
-                <span className="mt-0.5 block text-xs font-normal text-neutral-500">Valid until {formatQuotationDate(quote.validUntil)}</span>
-              </Link>
-              <span className="text-sm font-bold text-neutral-900">{formatPaise(quote.totals.grandTotalPaise)}</span>
-            </li>
-          ))}
+        <ul className="divide-y divide-border">
+          {quotations.map((quote) => {
+            const cust = decisionBadge(quote.customerDecisionStatus);
+            return (
+              <li key={quote.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <Link href={`${root}/quotations/${quote.id}`} className="font-semibold text-fg hover:text-accent">
+                    {quote.quotationNumber} · v{quote.version} · {quote.status.replaceAll("_", " ")}
+                  </Link>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${cust.cls}`}>
+                      {cust.label}
+                    </span>
+                    {quote.convertedWorkCode && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[10px] font-bold text-success">
+                        <CheckCircle2 className="h-3 w-3" aria-hidden /> {quote.convertedWorkCode}
+                      </span>
+                    )}
+                    <span className="text-muted">Valid until {formatQuotationDate(quote.validUntil)}</span>
+                  </div>
+                </div>
+                <span className="font-num text-sm font-bold text-fg tabular-nums">{formatPaise(quote.totals.grandTotalPaise)}</span>
+              </li>
+            );
+          })}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }

@@ -22,8 +22,8 @@ import { formatDateTime } from "@/lib/format";
 import type { Employee, Lead, LeadVisit, VisitLocationType, VisitOutcome, VisitType } from "@/lib/types";
 
 const inputClass =
-  "w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm text-neutral-800 outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/20";
-const labelClass = "mb-1.5 block text-xs font-bold uppercase tracking-wide text-neutral-500";
+  "w-full rounded-control border border-border bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-accent focus:ring-2 focus:ring-accent/20";
+const labelClass = "label-caps mb-1.5 block text-[11px]";
 
 export function ScheduleVisitModal({
   open,
@@ -204,9 +204,9 @@ export function ScheduleVisitModal({
           <textarea id="visit-notes" rows={3} maxLength={3000} value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} />
         </div>
 
-        <div className="flex justify-end gap-3 border-t border-black/6 pt-4">
-          <button type="button" onClick={onClose} disabled={submitting} className="rounded-xl border border-black/10 px-4 py-2.5 text-sm font-bold text-neutral-700 hover:bg-neutral-50">Cancel</button>
-          <button type="submit" disabled={submitting} className="inline-flex items-center gap-2 rounded-xl bg-brand-red px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60">
+        <div className="flex justify-end gap-3 border-t border-border pt-4">
+          <button type="button" onClick={onClose} disabled={submitting} className="rounded-control border border-border bg-surface px-4 py-2 text-sm font-bold text-fg transition-colors hover:bg-surface-2">Cancel</button>
+          <button type="submit" disabled={submitting} className="inline-flex items-center gap-2 rounded-control bg-accent px-5 py-2 text-sm font-bold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-60">
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             Schedule Visit
           </button>
@@ -284,9 +284,9 @@ export function RescheduleVisitModal({
           <label className={labelClass} htmlFor="resched-reason">Reschedule Reason *</label>
           <textarea id="resched-reason" required minLength={2} maxLength={1000} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className={inputClass} />
         </div>
-        <div className="flex justify-end gap-3 border-t border-black/6 pt-4">
-          <button type="button" onClick={onClose} disabled={submitting} className="rounded-xl border border-black/10 px-4 py-2.5 text-sm font-bold text-neutral-700">Back</button>
-          <button type="submit" disabled={submitting} className="inline-flex items-center gap-2 rounded-xl bg-neutral-950 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60">
+        <div className="flex justify-end gap-3 border-t border-border pt-4">
+          <button type="button" onClick={onClose} disabled={submitting} className="rounded-control border border-border bg-surface px-4 py-2 text-sm font-bold text-fg transition-colors hover:bg-surface-2">Back</button>
+          <button type="submit" disabled={submitting} className="inline-flex items-center gap-2 rounded-control bg-accent px-5 py-2 text-sm font-bold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-60">
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             Save Reschedule
           </button>
@@ -357,9 +357,9 @@ export function CompleteVisitModal({
           <label className={labelClass} htmlFor="complete-notes">Visit Remarks *</label>
           <textarea id="complete-notes" rows={3} maxLength={3000} value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} />
         </div>
-        <div className="flex justify-end gap-3 border-t border-black/6 pt-4">
-          <button type="button" onClick={onClose} disabled={submitting} className="rounded-xl border border-black/10 px-4 py-2.5 text-sm font-bold text-neutral-700">Cancel</button>
-          <button type="submit" disabled={submitting} className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60">
+        <div className="flex justify-end gap-3 border-t border-border pt-4">
+          <button type="button" onClick={onClose} disabled={submitting} className="rounded-control border border-border bg-surface px-4 py-2 text-sm font-bold text-fg transition-colors hover:bg-surface-2">Cancel</button>
+          <button type="submit" disabled={submitting} className="inline-flex items-center gap-2 rounded-control bg-success px-5 py-2 text-sm font-bold text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-60">
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             Mark Visit Done
           </button>
@@ -408,9 +408,9 @@ export function CancelVisitModal({
           <label className={labelClass} htmlFor="cancel-reason">Cancellation Reason *</label>
           <textarea id="cancel-reason" required minLength={2} maxLength={1000} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className={inputClass} />
         </div>
-        <div className="flex justify-end gap-3 border-t border-black/6 pt-4">
-          <button type="button" onClick={onClose} disabled={submitting} className="rounded-xl border border-black/10 px-4 py-2.5 text-sm font-bold text-neutral-700">Back</button>
-          <button type="submit" disabled={submitting} className="inline-flex items-center gap-2 rounded-xl bg-brand-red px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60">
+        <div className="flex justify-end gap-3 border-t border-border pt-4">
+          <button type="button" onClick={onClose} disabled={submitting} className="rounded-control border border-border bg-surface px-4 py-2 text-sm font-bold text-fg transition-colors hover:bg-surface-2">Back</button>
+          <button type="submit" disabled={submitting} className="inline-flex items-center gap-2 rounded-control bg-danger px-5 py-2 text-sm font-bold text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-60">
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             Confirm Cancellation
           </button>
@@ -447,9 +447,9 @@ export function VisitDetailModal({
           </div>
           {isActive && (
             <div className="flex flex-wrap gap-2">
-              {onReschedule && <button type="button" onClick={() => onReschedule(visit)} className="rounded-lg border border-black/10 px-3 py-1.5 text-xs font-bold text-neutral-700 hover:bg-neutral-50">Reschedule</button>}
-              {onComplete && <button type="button" onClick={() => onComplete(visit)} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800">Mark Done</button>}
-              {onCancel && <button type="button" onClick={() => onCancel(visit)} className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-brand-red hover:bg-red-50">Cancel</button>}
+              {onReschedule && <button type="button" onClick={() => onReschedule(visit)} className="rounded-control border border-border bg-surface px-3 py-1.5 text-xs font-bold text-fg hover:bg-surface-2">Reschedule</button>}
+              {onComplete && <button type="button" onClick={() => onComplete(visit)} className="rounded-control bg-success px-3 py-1.5 text-xs font-bold text-accent-fg hover:opacity-90">Mark Done</button>}
+              {onCancel && <button type="button" onClick={() => onCancel(visit)} className="rounded-control border border-danger/30 bg-danger-soft px-3 py-1.5 text-xs font-bold text-danger hover:opacity-90">Cancel</button>}
             </div>
           )}
         </div>

@@ -1,14 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "motion/react";
-import { ArrowDownRight, ArrowUpRight, type LucideIcon } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+export type StatCardTone = "red" | "accent" | "neutral" | "info" | "warning" | "success";
+
+const iconTones: Record<StatCardTone, string> = {
+  red: "bg-accent text-accent-fg",
+  accent: "bg-accent-soft text-accent",
+  neutral: "bg-surface-2 text-muted",
+  info: "bg-info-soft text-info",
+  warning: "bg-warning-soft text-warning",
+  success: "bg-success-soft text-success",
+};
 
 export function StatCard({
   icon: Icon,
   label,
   value,
+  hint,
   change,
   tone = "neutral",
   href,
@@ -17,36 +29,34 @@ export function StatCard({
   icon: LucideIcon;
   label: string;
   value: string | number;
+  hint?: string;
   change?: { value: string; positive: boolean };
-  tone?: "red" | "neutral";
+  tone?: StatCardTone;
   href?: string;
   index?: number;
 }) {
+  const reduceMotion = useReducedMotion();
+
   const content = (
     <motion.div
-      initial={{ opacity: 0, y: 14 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: index * 0.04, ease: [0.16, 1, 0.3, 1] }}
-      whileHover={href ? { y: -3 } : undefined}
+      transition={reduceMotion ? { duration: 0 } : { duration: 0.28, delay: index * 0.03, ease: [0.16, 1, 0.3, 1] }}
+      whileHover={href && !reduceMotion ? { y: -2 } : undefined}
       className={cn(
-        "group relative overflow-hidden rounded-2xl border border-black/6 bg-white p-4 shadow-sm transition-shadow sm:p-5",
-        href && "cursor-pointer hover:shadow-lg hover:shadow-black/5"
+        "group relative flex h-full flex-col justify-between overflow-hidden rounded-card border border-border bg-surface p-4 transition-colors duration-150 sm:p-5",
+        href && "cursor-pointer hover:border-border-strong hover:bg-surface-2/30"
       )}
     >
-      <div className="flex items-start justify-between">
-        <span
-          className={cn(
-            "flex h-10 w-10 items-center justify-center rounded-xl",
-            tone === "red" ? "bg-accent text-accent-fg" : "bg-surface-2 text-muted"
-          )}
-        >
-          <Icon className="h-5 w-5" />
+      <div className="flex items-start justify-between gap-3">
+        <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-control", iconTones[tone])}>
+          <Icon className="h-5 w-5" aria-hidden />
         </span>
         {change && (
           <span
             className={cn(
               "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-bold",
-              change.positive ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-brand-red"
+              change.positive ? "bg-success-soft text-success" : "bg-danger-soft text-danger"
             )}
           >
             {change.positive ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
@@ -54,14 +64,23 @@ export function StatCard({
           </span>
         )}
       </div>
-      <p className="mt-4 font-num text-2xl font-extrabold tracking-tight text-fg tabular-nums sm:text-3xl">{value}</p>
-      <p className="mt-1 text-xs font-medium text-muted">{label}</p>
+
+      <div className="mt-4">
+        <p className="font-num text-2xl font-extrabold tracking-tight text-fg tabular-nums sm:text-3xl">{value}</p>
+        <p className="mt-1 text-xs font-medium text-muted">{label}</p>
+        {hint && (
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2.5 text-[11px] text-subtle">
+            <span className="truncate">{hint}</span>
+            {href && <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-fg" aria-hidden />}
+          </div>
+        )}
+      </div>
     </motion.div>
   );
 
   if (href) {
     return (
-      <Link href={href} className="block">
+      <Link href={href} className="block h-full rounded-card">
         {content}
       </Link>
     );

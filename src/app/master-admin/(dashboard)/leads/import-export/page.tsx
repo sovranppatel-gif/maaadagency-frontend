@@ -472,8 +472,8 @@ export default function LeadImportExportPage() {
                       key={tab}
                       type="button"
                       onClick={() => setRowFilter(tab)}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
-                        rowFilter === tab ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
+                      className={`rounded-control px-2.5 py-1 text-xs font-bold transition-colors ${
+                        rowFilter === tab ? "bg-accent text-accent-fg" : "bg-surface-2 text-muted hover:text-fg"
                       }`}
                     >
                       {tab}
@@ -776,7 +776,7 @@ export default function LeadImportExportPage() {
             <button
               type="submit"
               disabled={exporting}
-              className="inline-flex items-center gap-2 rounded-xl bg-neutral-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-neutral-800 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-control bg-accent px-4 py-2.5 text-xs font-bold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-60"
             >
               {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
               Export Filtered Leads

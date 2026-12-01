@@ -46,10 +46,9 @@ export function Portfolio() {
         </p>
 
         <ul className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((item) => (
-            // Keying on the filter replays the fade-in each time the set changes.
+          {filtered.map((item, i) => (
             <li key={`${filter}-${item.image}`}>
-              <PortfolioCard item={item} />
+              <PortfolioCard item={item} index={i} />
             </li>
           ))}
         </ul>

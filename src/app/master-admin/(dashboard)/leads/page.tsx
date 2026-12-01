@@ -17,12 +17,20 @@ import { ExportLeadsModal } from "@/components/leads/ExportLeadsModal";
 import { getLeadsPage, getLeadStats, createLead, assignLead, deleteLead, type LeadFilters, type LeadInput, type LeadStats } from "@/lib/api/leads";
 import { useDirectory } from "@/lib/directory";
 import { useAuth } from "@/lib/auth-context";
-import type { Lead, LeadQuality, LeadStatus, Priority } from "@/lib/types";
+import type { CreationSource, Lead, LeadQuality, LeadStatus, Priority } from "@/lib/types";
 import { LEAD_QUALITIES, QualityBadge } from "@/components/master-admin/ui/QualityBadge";
 
 const statuses: (LeadStatus | "All")[] = ["All", "New", "Assigned", "In Progress", "Submitted", "Changes Requested", "Approved", "Completed"];
 const priorities: (Priority | "All")[] = ["All", "LOW", "MEDIUM", "HIGH", "URGENT"];
 const qualities: (LeadQuality | "UNCLASSIFIED" | "All")[] = ["All", ...LEAD_QUALITIES, "UNCLASSIFIED"];
+const creationSources: { value: CreationSource | "All"; label: string }[] = [
+  { value: "All", label: "All Origins" },
+  { value: "EMPLOYEE_MANUAL", label: "Employee Created" },
+  { value: "ADMIN_MANUAL", label: "Admin Manual" },
+  { value: "WHATSAPP_BOT", label: "WhatsApp Bot" },
+  { value: "EXCEL_IMPORT", label: "Excel Import" },
+  { value: "WEBSITE", label: "Website" },
+];
 
 const pageSize = 8;
 
@@ -43,6 +51,10 @@ function LeadsPageInner() {
   );
   const [service, setService] = useState("All");
   const [employeeId, setEmployeeId] = useState("All");
+  const [creationSource, setCreationSource] = useState<CreationSource | "All">(
+    (searchParams.get("creationSource") as CreationSource) || "All"
+  );
+  const [createdByEmployeeId, setCreatedByEmployeeId] = useState("All");
   const [assignTarget, setAssignTarget] = useState<Lead | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Lead | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -52,8 +64,8 @@ function LeadsPageInner() {
   const canManageLeads = user?.role !== "EMPLOYEE";
 
   const filters: LeadFilters = useMemo(
-    () => ({ search, status, priority, quality, service, employeeId }),
-    [search, status, priority, quality, service, employeeId]
+    () => ({ search, status, priority, quality, service, employeeId, creationSource, createdByEmployeeId }),
+    [search, status, priority, quality, service, employeeId, creationSource, createdByEmployeeId]
   );
 
   useEffect(() => {
@@ -183,11 +195,27 @@ function LeadsPageInner() {
               </option>
             ))}
           </select>
-          <select value={employeeId} onChange={(e) => { setPage(1); setEmployeeId(e.target.value); }} className="rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm text-neutral-700 outline-none">
-            <option value="All">All Employees</option>
+          <select value={employeeId} onChange={(e) => { setPage(1); setEmployeeId(e.target.value); }} aria-label="Filter by assigned employee" className="rounded-control border border-border bg-surface px-3 py-2 text-sm text-fg outline-none">
+            <option value="All">All Sales Owners</option>
+            <option value="unassigned">Unassigned ({stats?.unassigned ?? 0})</option>
             {employees.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.name}
+              </option>
+            ))}
+          </select>
+          <select value={creationSource} onChange={(e) => { setPage(1); setCreationSource(e.target.value as CreationSource | "All"); }} aria-label="Filter by creation source" className="rounded-control border border-border bg-surface px-3 py-2 text-sm text-fg outline-none">
+            {creationSources.map((src) => (
+              <option key={src.value} value={src.value}>
+                {src.label}
+              </option>
+            ))}
+          </select>
+          <select value={createdByEmployeeId} onChange={(e) => { setPage(1); setCreatedByEmployeeId(e.target.value); }} aria-label="Filter by creator employee" className="rounded-control border border-border bg-surface px-3 py-2 text-sm text-fg outline-none">
+            <option value="All">All Creators</option>
+            {employees.map((e) => (
+              <option key={e.id} value={e.id}>
+                Created by {e.name}
               </option>
             ))}
           </select>

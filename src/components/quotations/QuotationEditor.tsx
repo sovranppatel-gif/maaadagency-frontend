@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { getClients } from "@/lib/api/clients";
@@ -105,39 +106,45 @@ export function QuotationEditor({
 
   useEffect(() => {
     let active = true;
-    const requests: Array<Promise<unknown>> = [
-      getQuotationCatalog(),
-      getLeadsPage({ page: 1, limit: 100, sort: "-updatedAt" }),
-    ];
-    if (audience === "admin") {
-      requests.push(getClients(), getEmployeesPage({ page: 1, limit: 100, status: "Active", department: "Sales" }));
-    }
+    const catalogPromise = getQuotationCatalog();
+    const leadsPromise = getLeadsPage({ page: 1, limit: 100, sort: "-updatedAt" });
+    const clientsPromise = audience === "admin" ? getClients() : Promise.resolve(undefined);
+    const employeesPromise = audience === "admin"
+      ? getEmployeesPage({ page: 1, limit: 100, status: "Active" })
+      : Promise.resolve(undefined);
 
-    Promise.all(requests)
-      .then((results) => {
+    Promise.allSettled([catalogPromise, leadsPromise, clientsPromise, employeesPromise])
+      .then(([catalogRes, leadRes, clientRes, employeeRes]) => {
         if (!active) return;
-        const [catalog, leadPage, clientList, employeePage] = results as [
-          Array<{ id: string; name: string }>,
-          { leads: Lead[] },
-          Client[] | undefined,
-          { employees: Employee[] } | undefined,
-        ];
-        setServices(catalog);
-        setLeads(leadPage.leads);
-        if (clientList) setClients(clientList);
-        if (employeePage) setSalesEmployees(employeePage.employees);
-        if (initialLeadId && !quotation) {
-          const lead = leadPage.leads.find((item) => item.id === initialLeadId);
-          if (lead) {
-            setSelectedClientId(lead.clientId);
-            setLines((current) => current.map((line, index) =>
-              index === 0 && !line.serviceName ? { ...line, serviceName: lead.service } : line
-            ));
-          }
+        const errors: string[] = [];
+
+        if (catalogRes.status === "fulfilled") {
+          setServices(catalogRes.value);
+        } else {
+          errors.push(catalogRes.reason instanceof Error ? catalogRes.reason.message : "Could not load services catalog.");
         }
-      })
-      .catch((reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : "Could not load quotation options.");
+
+        if (leadRes.status === "fulfilled") {
+          const loadedLeads = leadRes.value.leads;
+          setLeads(loadedLeads);
+          const prefillId = quotation?.leadId ?? initialLeadId ?? "";
+          if (prefillId && !quotation) {
+            const lead = loadedLeads.find((item) => item.id === prefillId);
+            if (lead) {
+              setSelectedLeadId(lead.id);
+              setSelectedClientId(lead.clientId);
+              setLines((current) => current.map((line, index) =>
+                index === 0 && !line.serviceName ? { ...line, serviceName: lead.service } : line
+              ));
+            }
+          }
+        } else {
+          errors.push(leadRes.reason instanceof Error ? leadRes.reason.message : "Could not load assigned leads.");
+        }
+
+        if (clientRes.status === "fulfilled" && clientRes.value) setClients(clientRes.value);
+        if (employeeRes.status === "fulfilled" && employeeRes.value) setSalesEmployees(employeeRes.value.employees);
+        if (errors.length > 0) setError(errors[0]);
       })
       .finally(() => {
         if (active) setCatalogLoading(false);
@@ -229,6 +236,9 @@ export function QuotationEditor({
       if (draftId) {
         saved = await updateQuotationDraft(draftId, draft);
       } else {
+        if (audience === "employee" && !selectedLeadId) {
+          throw new Error("Please select one of your assigned leads first.");
+        }
         if (audience === "admin" && !selectedLeadId && !selectedClientId) {
           throw new Error("Select an existing lead or client.");
         }
@@ -261,7 +271,8 @@ export function QuotationEditor({
   }
 
   const selectedLead = leads.find((lead) => lead.id === selectedLeadId);
-  const canEditLinks = audience === "admin" && !quotation;
+  const canSelectLead = !quotation;
+  const canEditAdminLinks = audience === "admin" && !quotation;
 
   if (catalogLoading) {
     return <div className="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading quote options…</div>;
@@ -272,11 +283,12 @@ export function QuotationEditor({
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
 
-      {canEditLinks && (
-        <section className="grid gap-3 rounded-2xl border border-black/6 bg-white p-4 sm:grid-cols-2">
-          <label className="text-xs font-semibold text-neutral-600">
-            Existing lead
+      {canSelectLead && (
+        <section className="grid gap-3 rounded-card border border-border bg-surface p-4 shadow-sm sm:grid-cols-2">
+          <label className="text-xs font-semibold text-muted">
+            {audience === "employee" ? "Assigned lead *" : "Existing lead"}
             <select
+              required={audience === "employee"}
               value={selectedLeadId}
               onChange={(event) => {
                 const nextId = event.target.value;
@@ -287,35 +299,58 @@ export function QuotationEditor({
                   setLines((current) => current.map((line, index) =>
                     index === 0 && !line.serviceName ? { ...line, serviceName: lead.service } : line
                   ));
+                } else {
+                  setSelectedClientId("");
                 }
               }}
-              className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm font-normal text-neutral-800"
+              className="mt-1.5 w-full rounded-control border border-border bg-surface px-3 py-2.5 text-sm font-normal text-fg outline-none focus:border-accent"
             >
-              <option value="">No lead — create from client</option>
-              {leads.map((lead) => <option key={lead.id} value={lead.id}>{lead.code} · {lead.company || lead.clientName}</option>)}
+              <option value="">
+                {audience === "employee"
+                  ? leads.length > 0
+                    ? "Select an assigned lead…"
+                    : "No assigned leads available"
+                  : "No lead — create from client"}
+              </option>
+              {leads.map((lead) => (
+                <option key={lead.id} value={lead.id}>
+                  {lead.code} · {lead.company || lead.clientName} ({lead.service})
+                </option>
+              ))}
             </select>
           </label>
-          {!selectedLeadId && (
-            <label className="text-xs font-semibold text-neutral-600">
+          {canEditAdminLinks && !selectedLeadId && (
+            <label className="text-xs font-semibold text-muted">
               Existing client
-              <select value={selectedClientId} onChange={(event) => setSelectedClientId(event.target.value)} className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm font-normal text-neutral-800">
+              <select value={selectedClientId} onChange={(event) => setSelectedClientId(event.target.value)} className="mt-1.5 w-full rounded-control border border-border bg-surface px-3 py-2.5 text-sm font-normal text-fg outline-none focus:border-accent">
                 <option value="">Select a client</option>
                 {clients.map((client) => <option key={client.id} value={client.id}>{client.company || client.name}</option>)}
               </select>
             </label>
           )}
-          {selectedLeadId && (
-            <div className="rounded-xl bg-neutral-50 p-3 text-xs text-neutral-600">
-              Client is linked from {selectedLead?.code ?? "the selected lead"}; the existing client record will be reused.
+          {selectedLeadId ? (
+            <div className="rounded-control border border-border bg-surface-2/60 p-3 text-xs text-muted">
+              Client &amp; service pre-linked from <span className="font-semibold text-fg">{selectedLead?.code ?? "selected lead"}</span>
+              {selectedLead ? ` · ${selectedLead.company || selectedLead.clientName}` : ""}.
             </div>
+          ) : audience === "employee" && leads.length === 0 ? (
+            <div className="rounded-control border border-warning/30 bg-warning-soft p-3 text-xs text-warning">
+              No assigned leads found yet.{" "}
+              <Link href="/employee/leads/new" className="font-bold underline hover:opacity-80">
+                Add a new lead
+              </Link>{" "}
+              or contact Master Admin to assign one before sending a quotation for approval.
+            </div>
+          ) : null}
+          {canEditAdminLinks && (
+            <label className="text-xs font-semibold text-muted sm:col-span-2">
+              Assigned Sales employee (optional)
+              <select value={assignedSalesEmployeeId} onChange={(event) => setAssignedSalesEmployeeId(event.target.value)} className="mt-1.5 w-full rounded-control border border-border bg-surface px-3 py-2.5 text-sm font-normal text-fg outline-none focus:border-accent sm:max-w-md">
+                <option value="">Admin-managed quotation</option>
+                {salesEmployees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name} · {employee.code}</option>)}
+              </select>
+            </label>
           )}
-          <label className="text-xs font-semibold text-neutral-600 sm:col-span-2">
-            Assigned Sales employee (optional)
-            <select value={assignedSalesEmployeeId} onChange={(event) => setAssignedSalesEmployeeId(event.target.value)} className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm font-normal text-neutral-800 sm:max-w-md">
-              <option value="">Admin-managed quotation</option>
-              {salesEmployees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name} · {employee.code}</option>)}
-            </select>
-          </label>
         </section>
       )}
 
@@ -458,7 +493,7 @@ export function QuotationEditor({
         <button type="button" onClick={() => void saveDraft(false)} disabled={loading || catalogLoading || !previewTotals} className="rounded-xl border border-black/10 px-4 py-2.5 text-sm font-bold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50">
           {loading && <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />}Save draft
         </button>
-        <button type="button" onClick={() => void saveDraft(true)} disabled={loading || catalogLoading || !previewTotals} className="rounded-xl bg-red-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-800 disabled:opacity-50">
+        <button type="button" onClick={() => void saveDraft(true)} disabled={loading || catalogLoading || !previewTotals} className="rounded-control bg-accent px-4 py-2.5 text-sm font-bold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50">
           Submit for approval
         </button>
       </div>

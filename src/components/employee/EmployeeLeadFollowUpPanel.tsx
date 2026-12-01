@@ -215,19 +215,19 @@ export function EmployeeLeadFollowUpPanel({ leadId }: { leadId: string }) {
               Next follow-up date and time
               <input type="datetime-local" value={nextFollowUpAt} onChange={(event) => setNextFollowUpAt(event.target.value)} className="mt-1.5 w-full rounded-xl border border-black/10 px-3 py-2.5 text-sm font-normal text-neutral-800" />
             </label>
-            <label className="flex items-center gap-2 text-sm text-neutral-700 sm:col-span-2">
-              <input type="checkbox" checked={quotationRequired} onChange={(event) => setQuotationRequired(event.target.checked)} className="h-4 w-4 accent-red-700" />
+            <label className="flex items-center gap-2 text-sm text-fg sm:col-span-2">
+              <input type="checkbox" checked={quotationRequired} onChange={(event) => setQuotationRequired(event.target.checked)} className="h-4 w-4 accent-accent" />
               Customer requested a quotation
             </label>
-            <label className="text-xs font-semibold text-neutral-600 sm:col-span-2">
+            <label className="text-xs font-semibold text-muted sm:col-span-2">
               Employee remarks
-              <textarea maxLength={2000} rows={2} value={employeeRemarks} onChange={(event) => setEmployeeRemarks(event.target.value)} className="mt-1.5 w-full rounded-xl border border-black/10 px-3 py-2.5 text-sm font-normal text-neutral-800" />
+              <textarea maxLength={2000} rows={2} value={employeeRemarks} onChange={(event) => setEmployeeRemarks(event.target.value)} className="mt-1.5 w-full rounded-control border border-border bg-surface px-3 py-2.5 text-sm font-normal text-fg" />
             </label>
           </div>
 
-          {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-          {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
-          <button type="submit" disabled={submitting} className="inline-flex items-center justify-center gap-2 rounded-xl bg-neutral-950 px-4 py-2.5 text-sm font-bold text-white hover:bg-neutral-800 disabled:opacity-60">
+          {error && <p role="alert" className="rounded-card border border-danger/30 bg-danger-soft p-3 text-sm text-danger">{error}</p>}
+          {notice && <p role="status" className="rounded-card border border-success/30 bg-success-soft p-3 text-sm text-success">{notice}</p>}
+          <button type="submit" disabled={submitting} className="inline-flex items-center justify-center gap-2 rounded-control bg-accent px-4 py-2.5 text-sm font-bold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-60">
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             Save follow-up
           </button>

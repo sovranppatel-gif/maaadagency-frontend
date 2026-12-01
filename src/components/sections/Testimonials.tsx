@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { Quote } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { Container } from "@/components/ui/Container";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { testimonials } from "@/data/testimonials";
@@ -84,36 +85,42 @@ export function Testimonials() {
           >
             <Quote className="absolute bottom-6 right-6 h-14 w-14 text-brand-red/15 sm:bottom-8 sm:right-8 sm:h-20 sm:w-20" aria-hidden="true" />
 
-            <figure
-              key={index}
-              aria-roledescription="slide"
-              aria-label={`${index + 1} of ${testimonials.length}`}
-              className="relative flex min-h-[20rem] animate-fade-in flex-col justify-between p-7 sm:min-h-[18rem] sm:p-10"
-            >
-              <blockquote>
-                <p className="text-pretty font-display text-xl font-semibold leading-relaxed text-brand-dark sm:text-2xl">
-                  &ldquo;{current.quote}&rdquo;
-                </p>
-              </blockquote>
+            <AnimatePresence mode="wait">
+              <motion.figure
+                key={index}
+                initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+                animate={reducedMotion ? undefined : { opacity: 1, y: 0 }}
+                exit={reducedMotion ? undefined : { opacity: 0, y: -12 }}
+                transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                aria-roledescription="slide"
+                aria-label={`${index + 1} of ${testimonials.length}`}
+                className="relative flex min-h-[20rem] flex-col justify-between p-7 sm:min-h-[18rem] sm:p-10"
+              >
+                <blockquote>
+                  <p className="text-pretty font-display text-xl font-semibold leading-relaxed text-brand-dark sm:text-2xl">
+                    &ldquo;{current.quote}&rdquo;
+                  </p>
+                </blockquote>
 
-              <figcaption className="mt-8 flex items-center gap-4">
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white p-2 shadow-sm">
-                  <Image
-                    src={current.logo}
-                    alt=""
-                    width={48}
-                    height={48}
-                    className="h-full w-full object-contain"
-                  />
-                </span>
-                <span>
-                  <span className="block font-bold text-brand-dark">{current.name}</span>
-                  <span className="block text-sm text-black/55">
-                    {current.role}, {current.company}
+                <figcaption className="mt-8 flex items-center gap-4">
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white p-2 shadow-sm">
+                    <Image
+                      src={current.logo}
+                      alt=""
+                      width={48}
+                      height={48}
+                      className="h-full w-full object-contain"
+                    />
                   </span>
-                </span>
-              </figcaption>
-            </figure>
+                  <span>
+                    <span className="block font-bold text-brand-dark">{current.name}</span>
+                    <span className="block text-sm text-black/55">
+                      {current.role}, {current.company}
+                    </span>
+                  </span>
+                </figcaption>
+              </motion.figure>
+            </AnimatePresence>
           </div>
         </div>
       </Container>

@@ -8,15 +8,18 @@ import { getLead, updateLeadQuality } from "@/lib/api/leads";
 import { EmployeeLeadFollowUpPanel } from "@/components/employee/EmployeeLeadFollowUpPanel";
 import { LeadVisitsPanel } from "@/components/visits/LeadVisitsPanel";
 import { LeadQuotationPanel } from "@/components/quotations/LeadQuotationPanel";
+import { LinkedWorkOrdersPanel } from "@/components/leads/LinkedWorkOrdersPanel";
 import { LEAD_QUALITIES, QualityBadge } from "@/components/master-admin/ui/QualityBadge";
+import { PriorityBadge } from "@/components/master-admin/ui/PriorityBadge";
+import { StatusBadge } from "@/components/master-admin/ui/StatusBadge";
 import { formatDate, formatDateTime } from "@/lib/format";
 import type { Lead, LeadQuality } from "@/lib/types";
 
 function LeadField({ label, value }: { label: string; value?: string | null }) {
   return (
-    <div className="rounded-xl bg-neutral-50 p-3.5">
-      <p className="text-[11px] font-semibold text-neutral-400">{label}</p>
-      <p className="mt-1 break-words text-sm font-semibold text-neutral-800">{value || "—"}</p>
+    <div className="rounded-control border border-border bg-surface-2/60 p-3.5">
+      <p className="label-caps text-[10px]">{label}</p>
+      <p className="mt-1 break-words text-sm font-semibold text-fg">{value || "—"}</p>
     </div>
   );
 }
@@ -90,8 +93,8 @@ export default function EmployeeLeadDetailPage({ params }: { params: Promise<{ i
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             <QualityBadge quality={lead.quality} />
-            <span className="rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-bold text-neutral-700">{lead.status}</span>
-            <span className="rounded-full bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700">{lead.priority}</span>
+            <StatusBadge status={lead.status} />
+            <PriorityBadge priority={lead.priority} />
           </div>
         </div>
 
@@ -100,17 +103,25 @@ export default function EmployeeLeadDetailPage({ params }: { params: Promise<{ i
           <LeadField label="Alternate mobile" value={lead.alternatePhone} />
           <LeadField label="Email" value={lead.email} />
           <LeadField label="Service required" value={lead.service} />
-          <LeadField label="Lead source" value={lead.source} />
+          <LeadField label="Lead source" value={lead.creationSource ? `${lead.source} (${lead.creationSource.replaceAll("_", " ")})` : lead.source} />
           <LeadField label="Quantity / size / dimensions" value={lead.quantitySizeDimensions} />
+          <LeadField label="Location / address" value={lead.locationAddress} />
+          <LeadField label="Preferred contact time" value={lead.preferredContactTime} />
+          <LeadField label="Created by" value={lead.createdByName} />
           <LeadField label="Enquiry date" value={formatDate(lead.enquiryDate)} />
           <LeadField label="Expected completion" value={formatDate(lead.deadline)} />
         </div>
 
         <div className="mt-6">
-          <h2 className="text-sm font-bold text-neutral-900">Requirement</h2>
-          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-neutral-600">{lead.requirement || lead.description || "No requirement details provided."}</p>
+          <h2 className="text-sm font-bold text-fg">Requirement</h2>
+          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted">{lead.requirement || lead.description || "No requirement details provided."}</p>
           {lead.description && lead.requirement !== lead.description && (
-            <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-neutral-600">{lead.description}</p>
+            <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-muted">{lead.description}</p>
+          )}
+          {lead.notes && (
+            <p className="mt-3 rounded-control border border-border bg-surface-2/60 p-3 text-xs text-muted">
+              <strong className="text-fg">Notes:</strong> {lead.notes}
+            </p>
           )}
         </div>
 
@@ -158,7 +169,7 @@ export default function EmployeeLeadDetailPage({ params }: { params: Promise<{ i
           <button
             type="submit"
             disabled={savingQuality || !selectedQuality || selectedQuality === (lead.quality ?? "")}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-neutral-950 px-4 py-2.5 text-sm font-bold text-white hover:bg-neutral-800 disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-control bg-accent px-4 py-2.5 text-sm font-bold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
           >
             {savingQuality && <Loader2 className="h-4 w-4 animate-spin" />}
             Save quality
@@ -184,8 +195,9 @@ export default function EmployeeLeadDetailPage({ params }: { params: Promise<{ i
       <EmployeeLeadFollowUpPanel leadId={lead.id} />
       <LeadVisitsPanel leadId={lead.id} defaultContactPerson={lead.contactPersonName} audience="employee" />
       <LeadQuotationPanel leadId={lead.id} audience="employee" />
+      <LinkedWorkOrdersPanel leadId={lead.id} audience="employee" />
 
-      <a href={`tel:${lead.phone}`} className="inline-flex items-center gap-2 rounded-xl bg-neutral-950 px-4 py-2.5 text-sm font-bold text-white hover:bg-neutral-800">
+      <a href={`tel:${lead.phone}`} className="inline-flex items-center gap-2 rounded-control bg-accent px-4 py-2.5 text-sm font-bold text-accent-fg transition-colors hover:bg-accent-hover">
         <Phone className="h-4 w-4" /> Call client
       </a>
     </div>

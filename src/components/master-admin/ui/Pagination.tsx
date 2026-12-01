@@ -26,12 +26,17 @@ export function Pagination({
   const end = totalItems && pageSize ? Math.min(page * pageSize, totalItems) : undefined;
 
   return (
-    <div className="flex flex-col items-center justify-between gap-3 border-t border-black/6 px-1 pt-4 sm:flex-row">
-      {totalItems !== undefined && (
-        <p className="text-xs text-neutral-500">
-          Showing <span className="font-semibold text-neutral-700">{start}</span>–
-          <span className="font-semibold text-neutral-700">{end}</span> of{" "}
-          <span className="font-semibold text-neutral-700">{totalItems}</span>
+    <div className="flex flex-col items-center justify-between gap-3 border-t border-border px-1 pt-4 sm:flex-row">
+      {totalItems !== undefined ? (
+        <p className="text-xs text-muted">
+          Showing <span className="font-semibold text-fg tabular-nums">{start}</span>–
+          <span className="font-semibold text-fg tabular-nums">{end}</span> of{" "}
+          <span className="font-semibold text-fg tabular-nums">{totalItems}</span>
+        </p>
+      ) : (
+        <p className="text-xs text-muted tabular-nums">
+          Page <span className="font-semibold text-fg">{page}</span> of{" "}
+          <span className="font-semibold text-fg">{totalPages}</span>
         </p>
       )}
       <div className="flex items-center gap-1">
@@ -39,20 +44,20 @@ export function Pagination({
           type="button"
           disabled={page === 1}
           onClick={() => onChange(page - 1)}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-100 disabled:opacity-30"
+          className="flex h-8 w-8 items-center justify-center rounded-control border border-border bg-surface text-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:opacity-40"
           aria-label="Previous page"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
         {pages.map((p, i) => (
           <span key={p} className="flex items-center">
-            {i > 0 && pages[i - 1] !== p - 1 && <span className="px-1 text-xs text-neutral-300">…</span>}
+            {i > 0 && pages[i - 1] !== p - 1 && <span className="px-1 text-xs text-subtle">…</span>}
             <button
               type="button"
               onClick={() => onChange(p)}
               className={cn(
-                "flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-xs font-bold",
-                p === page ? "bg-brand-red text-white" : "text-neutral-500 hover:bg-neutral-100"
+                "flex h-8 min-w-8 items-center justify-center rounded-control px-2 font-num text-xs font-bold tabular-nums transition-colors",
+                p === page ? "bg-accent text-accent-fg" : "text-muted hover:bg-surface-2 hover:text-fg"
               )}
             >
               {p}
@@ -63,7 +68,7 @@ export function Pagination({
           type="button"
           disabled={page === totalPages}
           onClick={() => onChange(page + 1)}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-100 disabled:opacity-30"
+          className="flex h-8 w-8 items-center justify-center rounded-control border border-border bg-surface text-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:opacity-40"
           aria-label="Next page"
         >
           <ChevronRight className="h-4 w-4" />

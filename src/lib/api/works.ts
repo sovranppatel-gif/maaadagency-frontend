@@ -8,6 +8,7 @@ export interface WorkFilters {
   status?: WorkStatus | "All";
   priority?: Priority | "All";
   employeeId?: string | "All";
+  leadId?: string;
   page?: number;
   limit?: number;
   sort?: string;

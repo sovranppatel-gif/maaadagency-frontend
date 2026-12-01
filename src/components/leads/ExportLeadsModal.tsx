@@ -89,16 +89,16 @@ export function ExportLeadsModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl border border-black/10 bg-white p-6 shadow-xl">
+    <div className="fixed inset-0 z-[150] flex items-center justify-center bg-overlay p-4 backdrop-blur-xs">
+      <div className="w-full max-w-lg rounded-card border border-border bg-surface p-6 text-fg shadow-float">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-red/10 text-brand-red">
+            <div className="flex h-10 w-10 items-center justify-center rounded-control bg-accent-soft text-accent">
               <FileSpreadsheet className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-neutral-900">Export Leads</h2>
-              <p className="text-xs text-neutral-500">
+              <h2 className="text-base font-extrabold text-fg">Export Leads</h2>
+              <p className="text-xs text-muted">
                 {audience === "employee"
                   ? "Exports only leads currently assigned to your account."
                   : "Exports filtered leads in Asia/Kolkata (IST) format (up to 10,000 rows)."}
@@ -109,7 +109,7 @@ export function ExportLeadsModal({
             type="button"
             onClick={onClose}
             aria-label="Close export modal"
-            className="rounded-lg p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
+            className="rounded-control p-1.5 text-muted hover:bg-surface-2 hover:text-fg"
           >
             <X className="h-4 w-4" />
           </button>
@@ -120,26 +120,26 @@ export function ExportLeadsModal({
             <button
               type="button"
               onClick={() => setFormat("xlsx")}
-              className={`rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition ${
+              className={`rounded-control border px-3 py-2.5 text-left text-xs font-bold transition ${
                 format === "xlsx"
-                  ? "border-brand-red bg-brand-red/5 text-brand-red"
-                  : "border-black/10 bg-white text-neutral-700 hover:bg-neutral-50"
+                  ? "border-accent bg-accent-soft text-accent"
+                  : "border-border bg-surface text-fg hover:bg-surface-2"
               }`}
             >
               Excel (.xlsx)
-              <span className="mt-0.5 block font-normal text-neutral-500">Multi-sheet workbook</span>
+              <span className="mt-0.5 block font-normal text-muted">Multi-sheet workbook</span>
             </button>
             <button
               type="button"
               onClick={() => setFormat("csv")}
-              className={`rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition ${
+              className={`rounded-control border px-3 py-2.5 text-left text-xs font-bold transition ${
                 format === "csv"
-                  ? "border-brand-red bg-brand-red/5 text-brand-red"
-                  : "border-black/10 bg-white text-neutral-700 hover:bg-neutral-50"
+                  ? "border-accent bg-accent-soft text-accent"
+                  : "border-border bg-surface text-fg hover:bg-surface-2"
               }`}
             >
               CSV (.csv)
-              <span className="mt-0.5 block font-normal text-neutral-500">UTF-8 BOM compatible</span>
+              <span className="mt-0.5 block font-normal text-muted">UTF-8 BOM compatible</span>
             </button>
           </div>
 
@@ -266,14 +266,14 @@ export function ExportLeadsModal({
               type="button"
               onClick={onClose}
               disabled={downloading}
-              className="rounded-xl border border-black/10 px-4 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50"
+              className="rounded-control border border-border bg-surface px-4 py-2 text-xs font-bold text-fg hover:bg-surface-2"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={downloading}
-              className="inline-flex items-center gap-2 rounded-xl bg-brand-red px-4 py-2 text-xs font-bold text-white hover:opacity-95 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-control bg-accent px-4 py-2 text-xs font-bold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-60"
             >
               {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
               Download {format.toUpperCase()}

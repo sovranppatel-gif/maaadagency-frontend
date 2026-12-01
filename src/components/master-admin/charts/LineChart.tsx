@@ -1,19 +1,22 @@
 "use client";
 
-import { motion } from "motion/react";
+import { useId } from "react";
+import { motion, useReducedMotion } from "motion/react";
 
 export function LineChart({
   data,
-  color = "#C5161D",
+  color = "var(--accent)",
   height = 160,
 }: {
   data: { label: string; value: number }[];
   color?: string;
   height?: number;
 }) {
+  const gradientId = useId();
+  const reduceMotion = useReducedMotion();
   const width = 100;
   if (data.length === 0) {
-    return <div style={{ height }} className="flex items-center justify-center text-xs text-neutral-400">No data yet</div>;
+    return <div style={{ height }} className="flex items-center justify-center text-xs text-muted">No data yet</div>;
   }
   const max = Math.max(...data.map((d) => d.value), 1);
   const min = Math.min(...data.map((d) => d.value), 0);
@@ -33,17 +36,17 @@ export function LineChart({
     <div>
       <svg viewBox={`0 0 ${width} 100`} preserveAspectRatio="none" style={{ height, width: "100%" }}>
         <defs>
-          <linearGradient id="lineFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity="0.18" />
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity="0.2" />
             <stop offset="100%" stopColor={color} stopOpacity="0" />
           </linearGradient>
         </defs>
         <motion.path
           d={areaPath}
-          fill="url(#lineFill)"
-          initial={{ opacity: 0 }}
+          fill={`url(#${gradientId})`}
+          initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 0.6 }}
+          transition={reduceMotion ? { duration: 0 } : { duration: 0.5 }}
         />
         <motion.path
           d={linePath}
@@ -53,16 +56,16 @@ export function LineChart({
           vectorEffect="non-scaling-stroke"
           strokeLinecap="round"
           strokeLinejoin="round"
-          initial={{ pathLength: 0 }}
+          initial={reduceMotion ? false : { pathLength: 0 }}
           animate={{ pathLength: 1 }}
-          transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
+          transition={reduceMotion ? { duration: 0 } : { duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
         />
         {points.map((p, i) => {
           const [x, y] = p.split(",");
           return <circle key={i} cx={x} cy={y} r={1.6} fill={color} vectorEffect="non-scaling-stroke" />;
         })}
       </svg>
-      <div className="mt-1 flex justify-between text-[10px] font-medium text-neutral-400">
+      <div className="mt-1 flex justify-between font-num text-[10px] font-medium text-muted">
         {data.map((d) => (
           <span key={d.label}>{d.label}</span>
         ))}

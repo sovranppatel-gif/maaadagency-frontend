@@ -15,12 +15,33 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const { id } = use(params);
   const router = useRouter();
   const [project, setProject] = useState<Project | null | undefined>(undefined);
+  const [error, setError] = useState("");
   const { employeeById } = useDirectory();
 
   useEffect(() => {
-    getProject(id).then((data) => setProject(data ?? null));
+    let active = true;
+    getProject(id)
+      .then((data) => {
+        if (!active) return;
+        setError("");
+        setProject(data ?? null);
+      })
+      .catch((reason: unknown) => {
+        if (!active) return;
+        setError(reason instanceof Error ? reason.message : "Failed to load project details.");
+      });
+    return () => {
+      active = false;
+    };
   }, [id]);
 
+  if (error) {
+    return (
+      <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        {error}
+      </div>
+    );
+  }
   if (project === null) notFound();
   if (project === undefined) return <div className="py-20 text-center text-sm text-neutral-400">Loading…</div>;
 

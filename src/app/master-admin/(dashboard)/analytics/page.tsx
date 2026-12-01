@@ -12,19 +12,19 @@ import { Inbox, TrendingUp, Users, Building2 } from "lucide-react";
 
 const sourceColors: Record<string, string> = {
   WhatsApp: "#25D366",
-  Website: "#C5161D",
+  Website: "var(--accent)",
   Referral: "#7c3aed",
-  Manual: "#a3a3a3",
+  Manual: "#a1a1aa",
 };
 
 const statusColors: Record<string, string> = {
-  UNASSIGNED: "#a3a3a3",
+  UNASSIGNED: "#a1a1aa",
   ASSIGNED: "#7c3aed",
   IN_PROGRESS: "#f59e0b",
   SUBMITTED: "#06b6d4",
-  CHANGES_REQUESTED: "#f97316",
+  CHANGES_REQUESTED: "#fb923c",
   APPROVED: "#10b981",
-  COMPLETED: "#111111",
+  COMPLETED: "var(--text)",
 };
 
 export default function AnalyticsPage() {
@@ -79,7 +79,7 @@ export default function AnalyticsPage() {
         </Card>
         <Card>
           <CardHeader title="Employee Performance" subtitle="Completed work items per employee" />
-          <BarChart data={employeePerformance} color="#111111" />
+          <BarChart data={employeePerformance} color="var(--accent)" />
         </Card>
       </div>
 
@@ -95,7 +95,7 @@ export default function AnalyticsPage() {
         <Card>
           <CardHeader title="WhatsApp Conversations" subtitle="This week" />
           <LineChart data={weekly} color="#25D366" />
-          <p className="mt-2 text-xs text-neutral-400">{whatsappChats} active conversations total</p>
+          <p className="mt-2 text-xs text-muted">{whatsappChats} active conversations total</p>
         </Card>
       </div>
     </div>

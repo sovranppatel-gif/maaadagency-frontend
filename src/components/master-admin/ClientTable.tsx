@@ -13,7 +13,7 @@ export function ClientTable({ clients }: { clients: Client[] }) {
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[820px] border-collapse text-sm">
           <thead>
-            <tr className="border-b border-black/8 text-left text-xs font-semibold uppercase tracking-wide text-neutral-400">
+            <tr className="border-b border-border bg-surface-2/60 text-left text-xs font-semibold uppercase tracking-wide text-muted">
               <th className="whitespace-nowrap px-3 py-3">Client</th>
               <th className="whitespace-nowrap px-3 py-3">Company</th>
               <th className="whitespace-nowrap px-3 py-3">Phone</th>
@@ -27,7 +27,7 @@ export function ClientTable({ clients }: { clients: Client[] }) {
           </thead>
           <tbody>
             {clients.map((c) => (
-              <tr key={c.id} className="border-b border-black/5 transition-colors hover:bg-neutral-50">
+              <tr key={c.id} className="border-b border-border transition-colors last:border-0 hover:bg-surface-2/60">
                 <td className="whitespace-nowrap px-3 py-3">
                   <div className="flex items-center gap-2.5">
                     <Avatar name={c.name} color={c.avatarColor} size="sm" />

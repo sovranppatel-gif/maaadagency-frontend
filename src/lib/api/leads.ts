@@ -12,6 +12,11 @@ export interface LeadFilters {
   quality?: LeadQuality | "UNCLASSIFIED" | "All";
   employeeId?: string | "All";
   source?: string | "All";
+  creationSource?: string | "All";
+  createdByEmployeeId?: string | "All";
+  createdByMe?: "true" | "false";
+  unassigned?: "true" | "false";
+  qualified?: "true" | "false";
 }
 
 export interface LeadPageFilters extends LeadFilters {
@@ -26,6 +31,10 @@ export interface LeadStats {
   assigned: number;
   inProgress: number;
   converted: number;
+  employeeCreated?: number;
+  unassigned?: number;
+  qualified?: number;
+  createdByMe?: number;
   byStatus: Partial<Record<LeadStatus, number>>;
   byQuality?: Partial<Record<LeadQuality | "UNCLASSIFIED", number>>;
 }
@@ -39,7 +48,7 @@ export interface LeadPageMeta {
 }
 
 export interface LeadInput {
-  clientName: string;
+  clientName?: string;
   contactPersonName?: string;
   phone: string;
   alternatePhone?: string;
@@ -50,6 +59,9 @@ export interface LeadInput {
   description?: string;
   quantitySizeDimensions?: string;
   budget?: string;
+  locationAddress?: string;
+  preferredContactTime?: string;
+  notes?: string;
   source: LeadSource;
   assignedEmployeeId?: string;
   priority: Priority;
@@ -85,9 +97,9 @@ export async function getLead(id: string): Promise<Lead | undefined> {
   }
 }
 
-export async function assignLead(id: string, employeeId: string): Promise<Lead | undefined> {
+export async function assignLead(id: string, employeeId: string, reason?: string): Promise<Lead | undefined> {
   try {
-    return await http.post<Lead>(`/leads/${id}/assign`, { employeeId });
+    return await http.post<Lead>(`/leads/${id}/assign`, { employeeId, ...(reason ? { reason } : {}) });
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) return undefined;
     throw err;
@@ -114,6 +126,17 @@ export async function createLead(data: LeadInput, idempotencyKey?: string): Prom
   return http.post<Lead>("/leads", data, {
     headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
   });
+}
+
+export async function createLeadWithMeta(
+  data: LeadInput,
+  idempotencyKey?: string
+): Promise<{ lead: Lead; warnings: string[] }> {
+  const response = await http.post<{ data: Lead; meta?: { warnings?: string[] } }>("/leads", data, {
+    withMeta: true,
+    headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
+  });
+  return { lead: response.data, warnings: response.meta?.warnings ?? [] };
 }
 
 export async function updateLead(id: string, data: Partial<LeadInput>): Promise<Lead> {

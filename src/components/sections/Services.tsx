@@ -27,7 +27,9 @@ export function Services() {
         <ul className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
           {services.map((service, i) => (
             <li key={service.title}>
-              <ServiceCard service={service} index={i} />
+              <Reveal delay={Math.min(i * 0.04, 0.28)} className="h-full">
+                <ServiceCard service={service} index={i} />
+              </Reveal>
             </li>
           ))}
         </ul>

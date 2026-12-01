@@ -100,22 +100,18 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* Executive Command Header with Quick Actions */}
-      <section className="relative overflow-hidden rounded-2xl border border-border bg-surface p-5 sm:p-6">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-accent-soft blur-3xl"
-        />
-        <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <section className="rounded-card border border-border bg-surface p-5 sm:p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-md bg-accent-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent">
+              <span className="rounded-control bg-accent-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent">
                 {user?.role === "MASTER_ADMIN" ? "Master Admin" : "Admin"} Overview
               </span>
               <span className="text-xs text-muted">Live Agency Operations &amp; Pipeline</span>
             </div>
-            <h1 className="mt-2 text-xl font-extrabold tracking-tight text-fg sm:text-2xl">
+            <h2 className="mt-2 text-xl font-extrabold tracking-tight text-fg sm:text-2xl">
               Welcome back{user?.name ? `, ${user.name}` : ""}
-            </h1>
+            </h2>
             <p className="mt-0.5 text-sm text-muted">
               Monitor lead intake, quality mix, follow-ups, site visits, and team delivery from one workspace.
             </p>
@@ -124,31 +120,31 @@ export default function DashboardPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/master-admin/leads"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-bold text-accent-fg transition-colors hover:bg-accent-hover"
+              className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3.5 py-2 text-xs font-bold text-accent-fg transition-colors hover:bg-accent-hover"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5" aria-hidden />
               Manage Leads
             </Link>
             <Link
               href="/master-admin/visits"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-fg hover:border-border-strong"
+              className="inline-flex items-center gap-1.5 rounded-control border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-fg transition-colors hover:border-border-strong"
             >
-              <MapPin className="h-3.5 w-3.5 text-muted" />
+              <MapPin className="h-3.5 w-3.5 text-muted" aria-hidden />
               Visits
             </Link>
             <Link
               href="/master-admin/quotations/new"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-fg hover:border-border-strong"
+              className="inline-flex items-center gap-1.5 rounded-control border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-fg transition-colors hover:border-border-strong"
             >
-              <FileText className="h-3.5 w-3.5 text-muted" />
+              <FileText className="h-3.5 w-3.5 text-muted" aria-hidden />
               New Quote
             </Link>
             {user?.role !== "EMPLOYEE" && (
               <Link
                 href="/master-admin/leads/import-export"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-fg hover:border-border-strong"
+                className="inline-flex items-center gap-1.5 rounded-control border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-fg transition-colors hover:border-border-strong"
               >
-                <FileSpreadsheet className="h-3.5 w-3.5 text-accent" />
+                <FileSpreadsheet className="h-3.5 w-3.5 text-accent" aria-hidden />
                 Excel Import / Export
               </Link>
             )}
@@ -219,6 +215,41 @@ export default function DashboardPage() {
           <ArrowUpRight className="h-4 w-4 text-muted" />
         </Link>
       </div>
+
+      {/* Phase 6: Lead-to-Work Conversion Pulse */}
+      <Card>
+        <CardHeader
+          title="Lead-to-Work Conversion Overview"
+          subtitle="Real-time counts across central Lead intake, Quotation acceptance, and converted Work Orders."
+          action={
+            <Link href="/master-admin/quotations" className="text-xs font-bold text-accent hover:underline">
+              Quotations →
+            </Link>
+          }
+        />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {[
+            { label: "Employee-Created Leads", value: summary?.employeeCreatedLeads ?? 0, href: "/master-admin/leads?creationSource=EMPLOYEE_MANUAL" },
+            { label: "Unassigned Leads", value: summary?.unassignedLeads ?? 0, href: "/master-admin/leads" },
+            { label: "Qualified Leads", value: summary?.qualifiedLeads ?? 0, href: "/master-admin/leads" },
+            { label: "Quotes Awaiting Approval", value: summary?.quotationsAwaitingApproval ?? 0, href: "/master-admin/quotations" },
+            { label: "Awaiting Customer Decision", value: summary?.quotationsAwaitingCustomerDecision ?? 0, href: "/master-admin/quotations" },
+            { label: "Accepted Quotations", value: summary?.acceptedQuotations ?? 0, href: "/master-admin/quotations" },
+            { label: "Converted Work Orders", value: summary?.convertedWorkOrders ?? 0, href: "/master-admin/work" },
+            { label: "Active Work Orders", value: summary?.activeWorkOrders ?? summary?.activeWork ?? 0, href: "/master-admin/work" },
+            { label: "Completed Work Orders", value: summary?.completedWorkOrders ?? summary?.completed ?? 0, href: "/master-admin/work?status=COMPLETED" },
+          ].map((metric) => (
+            <Link
+              key={metric.label}
+              href={metric.href}
+              className="rounded-control border border-border bg-surface-2/60 p-3 transition-colors hover:border-border-strong"
+            >
+              <p className="text-[11px] font-medium text-muted">{metric.label}</p>
+              <p className="mt-1 font-num text-xl font-extrabold text-fg tabular-nums">{metric.value}</p>
+            </Link>
+          ))}
+        </div>
+      </Card>
 
       <WorkflowPanel leads={leads} />
 

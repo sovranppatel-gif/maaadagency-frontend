@@ -5,6 +5,19 @@ type RouteContext = {
   params: Promise<{ path?: string[] }>;
 };
 
+const HOP_BY_HOP_HEADERS = [
+  "connection",
+  "keep-alive",
+  "proxy-authenticate",
+  "proxy-authorization",
+  "te",
+  "trailer",
+  "transfer-encoding",
+  "upgrade",
+  "host",
+  "content-length",
+];
+
 async function proxy(request: Request, context: RouteContext) {
   const { path = [] } = await context.params;
   const target = `${backendApiUrl()}/${path.map(encodeURIComponent).join("/")}${new URL(request.url).search}`;
@@ -24,16 +37,36 @@ async function proxy(request: Request, context: RouteContext) {
     }
   }
 
-  headers.delete("host");
-  headers.delete("content-length");
+  for (const h of HOP_BY_HOP_HEADERS) headers.delete(h);
 
-  const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
-  const response = await fetch(target, {
-    method: request.method,
-    headers,
-    body,
-    redirect: "manual",
-  });
+  let body: ArrayBuffer | undefined;
+  try {
+    body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
+  } catch {
+    body = undefined;
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(target, {
+      method: request.method,
+      headers,
+      body,
+      redirect: "manual",
+    });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "Backend request failed";
+    return Response.json(
+      {
+        success: false,
+        error: {
+          message: "Unable to reach the backend API server. Check that it is running and retry.",
+          details: detail,
+        },
+      },
+      { status: 502 }
+    );
+  }
 
   const responseHeaders = new Headers();
   response.headers.forEach((value, key) => {

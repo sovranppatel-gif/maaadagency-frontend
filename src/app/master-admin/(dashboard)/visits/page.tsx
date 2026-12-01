@@ -137,25 +137,22 @@ export default function MasterAdminVisitsPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-extrabold text-neutral-900">Customer Visits</h1>
-          <p className="mt-1 text-xs text-neutral-500">
-            Schedule and track site visits and client meetings (Asia/Kolkata). Due/overdue reminders sync when visits load.
-          </p>
-        </div>
+        <p className="text-xs text-muted">
+          Schedule and track site visits and client meetings (Asia/Kolkata). Due/overdue reminders sync when visits load.
+        </p>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-black/10 bg-white p-1">
-            <button type="button" onClick={() => setView("list")} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${view === "list" ? "bg-neutral-950 text-white" : "text-neutral-600"}`}>
+          <div className="inline-flex rounded-control border border-border bg-surface p-1">
+            <button type="button" onClick={() => setView("list")} className={`inline-flex items-center gap-1.5 rounded-control px-3 py-1.5 text-xs font-bold transition-colors ${view === "list" ? "bg-accent text-accent-fg" : "text-muted hover:text-fg"}`}>
               <LayoutList className="h-3.5 w-3.5" /> List
             </button>
-            <button type="button" onClick={() => setView("calendar")} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${view === "calendar" ? "bg-neutral-950 text-white" : "text-neutral-600"}`}>
+            <button type="button" onClick={() => setView("calendar")} className={`inline-flex items-center gap-1.5 rounded-control px-3 py-1.5 text-xs font-bold transition-colors ${view === "calendar" ? "bg-accent text-accent-fg" : "text-muted hover:text-fg"}`}>
               <Calendar className="h-3.5 w-3.5" /> Calendar
             </button>
-            <button type="button" onClick={() => setView("reports")} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${view === "reports" ? "bg-neutral-950 text-white" : "text-neutral-600"}`}>
+            <button type="button" onClick={() => setView("reports")} className={`inline-flex items-center gap-1.5 rounded-control px-3 py-1.5 text-xs font-bold transition-colors ${view === "reports" ? "bg-accent text-accent-fg" : "text-muted hover:text-fg"}`}>
               <BarChart3 className="h-3.5 w-3.5" /> Reports
             </button>
           </div>
-          <button type="button" onClick={() => setScheduleOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-brand-red px-4 py-2.5 text-sm font-bold text-white hover:bg-red-700">
+          <button type="button" onClick={() => setScheduleOpen(true)} className="inline-flex items-center gap-2 rounded-control bg-accent px-4 py-2 text-sm font-bold text-accent-fg transition-colors hover:bg-accent-hover">
             <Plus className="h-4 w-4" />
             Schedule Visit
           </button>
@@ -178,7 +175,7 @@ export default function MasterAdminVisitsPage() {
               key={b.value}
               type="button"
               onClick={() => { setPage(1); setBucket(b.value); }}
-              className={`rounded-xl px-3 py-1.5 text-xs font-bold ${bucket === b.value ? "bg-neutral-950 text-white" : "border border-black/10 bg-white text-neutral-600 hover:bg-neutral-50"}`}
+              className={`rounded-control px-3 py-1.5 text-xs font-bold transition-colors ${bucket === b.value ? "bg-accent text-accent-fg" : "border border-border bg-surface text-muted hover:bg-surface-2 hover:text-fg"}`}
             >
               {b.label}
             </button>
@@ -186,8 +183,8 @@ export default function MasterAdminVisitsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex min-w-[200px] flex-1 items-center gap-2 rounded-xl bg-neutral-100 px-3 py-2.5">
-            <Search className="h-4 w-4 shrink-0 text-neutral-400" />
+          <div className="flex min-w-[200px] flex-1 items-center gap-2 rounded-control border border-border bg-surface-2 px-3 py-2">
+            <Search className="h-4 w-4 shrink-0 text-subtle" />
             <input
               value={search}
               onChange={(e) => { setPage(1); setSearch(e.target.value); }}

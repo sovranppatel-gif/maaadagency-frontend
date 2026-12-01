@@ -15,7 +15,7 @@ export function ProjectCard({ project, index = 0 }: { project: Project; index?: 
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.04, duration: 0.35 }}>
       <Link
         href={`/master-admin/projects/${project.id}`}
-        className="block rounded-2xl border border-black/6 bg-white p-4 shadow-sm transition-shadow hover:shadow-lg hover:shadow-black/5"
+        className="block rounded-card border border-border bg-surface p-4 transition-colors hover:border-border-strong"
       >
         <div className="flex items-start justify-between gap-2">
           <div>

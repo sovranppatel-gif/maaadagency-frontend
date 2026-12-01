@@ -79,8 +79,16 @@ function WhatsAppSettings() {
   const { push } = useToast();
 
   useEffect(() => {
-    getWhatsAppConfig().then(setConfig);
-  }, []);
+    getWhatsAppConfig()
+      .then(setConfig)
+      .catch((error) => {
+        push({
+          kind: "error",
+          title: "Could not load WhatsApp settings",
+          description: error instanceof Error ? error.message : "Please try again.",
+        });
+      });
+  }, [push]);
 
   if (!config) return <div className="py-10 text-center text-sm text-neutral-400">Loading configuration…</div>;
 

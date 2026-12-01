@@ -16,11 +16,32 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const { id } = use(params);
   const router = useRouter();
   const [client, setClient] = useState<ClientDetail | null | undefined>(undefined);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    getClientDetail(id).then((data) => setClient(data ?? null));
+    let active = true;
+    getClientDetail(id)
+      .then((data) => {
+        if (!active) return;
+        setError("");
+        setClient(data ?? null);
+      })
+      .catch((reason: unknown) => {
+        if (!active) return;
+        setError(reason instanceof Error ? reason.message : "Failed to load client details.");
+      });
+    return () => {
+      active = false;
+    };
   }, [id]);
 
+  if (error) {
+    return (
+      <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        {error}
+      </div>
+    );
+  }
   if (client === null) notFound();
   if (client === undefined) return <div className="py-20 text-center text-sm text-neutral-400">Loading…</div>;
 

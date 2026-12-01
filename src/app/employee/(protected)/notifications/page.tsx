@@ -4,8 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell, Check, CheckCheck, ExternalLink, Loader2 } from "lucide-react";
 import { EmployeePagination } from "@/components/employee/EmployeePagination";
+import { Card } from "@/components/master-admin/ui/Card";
+import { EmptyState } from "@/components/master-admin/ui/EmptyState";
 import { getNotificationsPage, markAllRead, markRead } from "@/lib/api/notifications";
 import { formatDateTime, timeAgo } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { AppNotification, NotificationCategory } from "@/lib/types";
 
 const pageSize = 15;
@@ -112,65 +115,107 @@ export default function EmployeeNotificationsPage() {
 
   return (
     <div className="space-y-5">
-      <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-xl font-extrabold text-neutral-900">Notifications</h1>
-          <p className="mt-1 text-sm text-neutral-500">{unread} unread notification{unread === 1 ? "" : "s"} addressed to your account.</p>
-        </div>
-        <button type="button" onClick={readAll} disabled={savingAll || unread === 0} className="inline-flex items-center justify-center gap-2 rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50">
-          {savingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCheck className="h-4 w-4" />}
+      <section className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">
+          {unread} unread notification{unread === 1 ? "" : "s"} addressed to your account.
+        </p>
+        <button
+          type="button"
+          onClick={readAll}
+          disabled={savingAll || unread === 0}
+          className="inline-flex items-center justify-center gap-2 rounded-control border border-border bg-surface px-3.5 py-2 text-xs font-bold text-fg transition-colors hover:bg-surface-2 disabled:opacity-50"
+        >
+          {savingAll ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCheck className="h-4 w-4 text-muted" aria-hidden />}
           Mark all read
         </button>
       </section>
 
-      <section className="flex flex-col gap-3 rounded-2xl border border-black/6 bg-white p-3 shadow-sm sm:flex-row sm:flex-wrap sm:items-center sm:p-4">
-        <label className="sr-only" htmlFor="notification-category">Filter by category</label>
-        <select id="notification-category" value={category} onChange={(event) => reloadAfterFilter(() => setCategory(event.target.value as CategoryFilter))} className="rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm text-neutral-700">
-          <option value="All">All categories</option>
-          <option value="Work">Work</option>
-          <option value="WhatsApp">WhatsApp</option>
-          <option value="System">System</option>
-        </select>
-        <label className="sr-only" htmlFor="notification-read-state">Filter by read status</label>
-        <select id="notification-read-state" value={readFilter} onChange={(event) => reloadAfterFilter(() => setReadFilter(event.target.value as ReadFilter))} className="rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm text-neutral-700">
-          <option value="All">All notifications</option>
-          <option value="Unread">Unread only</option>
-        </select>
-      </section>
+      <Card padded={false} className="p-3 sm:p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <label className="sr-only" htmlFor="notification-category">
+            Filter by category
+          </label>
+          <select
+            id="notification-category"
+            value={category}
+            onChange={(event) => reloadAfterFilter(() => setCategory(event.target.value as CategoryFilter))}
+            className="rounded-control border border-border bg-surface px-3 py-2 text-sm text-fg"
+          >
+            <option value="All">All categories</option>
+            <option value="Work">Work</option>
+            <option value="WhatsApp">WhatsApp</option>
+            <option value="System">System</option>
+          </select>
+          <label className="sr-only" htmlFor="notification-read-state">
+            Filter by read status
+          </label>
+          <select
+            id="notification-read-state"
+            value={readFilter}
+            onChange={(event) => reloadAfterFilter(() => setReadFilter(event.target.value as ReadFilter))}
+            className="rounded-control border border-border bg-surface px-3 py-2 text-sm text-fg"
+          >
+            <option value="All">All notifications</option>
+            <option value="Unread">Unread only</option>
+          </select>
+        </div>
+      </Card>
 
-      {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+      {error && (
+        <p role="alert" className="rounded-card border border-danger/30 bg-danger-soft p-3 text-sm text-danger">
+          {error}
+        </p>
+      )}
 
-      <section className="overflow-hidden rounded-2xl border border-black/6 bg-white shadow-sm">
+      <Card padded={false} className="overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading notifications…</div>
+          <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Loading notifications…
+          </div>
         ) : notifications.length === 0 ? (
-          <div className="px-4 py-14 text-center">
-            <Bell className="mx-auto h-7 w-7 text-neutral-300" />
-            <p className="mt-3 text-sm font-semibold text-neutral-700">You’re all caught up</p>
-            <p className="mt-1 text-xs text-neutral-500">New assignments and updates for you will appear here.</p>
+          <div className="p-4 sm:p-6">
+            <EmptyState icon={Bell} title="You’re all caught up" description="New assignments and updates for you will appear here." />
           </div>
         ) : (
-          <ul className="divide-y divide-black/5">
+          <ul className="divide-y divide-border">
             {notifications.map((notification) => {
               const href = safeEmployeeHref(notification.href);
               return (
-                <li key={notification.id} className={`p-4 sm:px-5 ${notification.read ? "" : "bg-red-50/40"}`}>
+                <li key={notification.id} className={cn("p-4 sm:px-5", !notification.read && "bg-accent-soft/50")}>
                   <div className="flex items-start gap-3">
-                    <span className={`mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${notification.read ? "bg-neutral-100 text-neutral-500" : "bg-red-100 text-red-700"}`}>
-                      <Bell className="h-4 w-4" />
+                    <span
+                      className={cn(
+                        "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-control",
+                        notification.read ? "bg-surface-2 text-muted" : "bg-accent-soft text-accent"
+                      )}
+                    >
+                      <Bell className="h-4 w-4" aria-hidden />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-sm font-bold text-neutral-900">{notification.title}</h2>
-                        <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-semibold text-neutral-500">{notification.category}</span>
-                        {!notification.read && <span className="h-2 w-2 rounded-full bg-red-600" aria-label="Unread" />}
+                        <h2 className="text-sm font-bold text-fg">{notification.title}</h2>
+                        <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">
+                          {notification.category}
+                        </span>
+                        {!notification.read && <span className="h-2 w-2 rounded-full bg-accent" aria-label="Unread" />}
                       </div>
-                      <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-neutral-600">{notification.description}</p>
-                      <p className="mt-2 text-[11px] text-neutral-400" title={formatDateTime(notification.timestamp)}>{timeAgo(notification.timestamp)}</p>
+                      <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-muted">{notification.description}</p>
+                      <p className="mt-2 font-num text-[11px] text-subtle" title={formatDateTime(notification.timestamp)}>
+                        {timeAgo(notification.timestamp)}
+                      </p>
                       <div className="mt-3 flex flex-wrap items-center gap-3">
-                        {href && <Link href={href} className="inline-flex items-center gap-1 text-xs font-bold text-red-700 hover:text-red-800">Open assigned item <ExternalLink className="h-3 w-3" /></Link>}
-                        <button type="button" onClick={() => void toggleRead(notification)} disabled={savingId === notification.id || savingAll} className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-neutral-900 disabled:opacity-50">
-                          {savingId === notification.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                        {href && (
+                          <Link href={href} className="inline-flex items-center gap-1 text-xs font-bold text-accent hover:text-accent-hover">
+                            Open assigned item <ExternalLink className="h-3 w-3" aria-hidden />
+                          </Link>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void toggleRead(notification)}
+                          disabled={savingId === notification.id || savingAll}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-muted transition-colors hover:text-fg disabled:opacity-50"
+                        >
+                          {savingId === notification.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Check className="h-3.5 w-3.5" aria-hidden />}
                           Mark as {notification.read ? "unread" : "read"}
                         </button>
                       </div>
@@ -181,8 +226,17 @@ export default function EmployeeNotificationsPage() {
             })}
           </ul>
         )}
-        {!loading && totalPages > 1 && <EmployeePagination page={page} totalPages={totalPages} onChange={(nextPage) => { setLoading(true); setPage(nextPage); }} />}
-      </section>
+        {!loading && totalPages > 1 && (
+          <EmployeePagination
+            page={page}
+            totalPages={totalPages}
+            onChange={(nextPage) => {
+              setLoading(true);
+              setPage(nextPage);
+            }}
+          />
+        )}
+      </Card>
     </div>
   );
 }

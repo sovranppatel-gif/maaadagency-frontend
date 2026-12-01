@@ -35,7 +35,11 @@ export default function NotificationsPage() {
   }
 
   useEffect(() => {
-    fetchForTab().then(setNotifications);
+    fetchForTab()
+      .then(setNotifications)
+      .catch((error) => {
+        push({ kind: "error", title: "Could not load notifications", description: error instanceof Error ? error.message : "Please try again." });
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 

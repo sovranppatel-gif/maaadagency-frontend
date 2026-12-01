@@ -38,12 +38,12 @@ export function DirectoryProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([getEmployees(), getClients(), getServices()])
-      .then(([e, c, s]) => {
+    Promise.allSettled([getEmployees(), getClients(), getServices()])
+      .then(([eRes, cRes, sRes]) => {
         if (cancelled) return;
-        setEmployees(e);
-        setClients(c);
-        setServices(s);
+        if (eRes.status === "fulfilled") setEmployees(eRes.value);
+        if (cRes.status === "fulfilled") setClients(cRes.value);
+        if (sRes.status === "fulfilled") setServices(sRes.value);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

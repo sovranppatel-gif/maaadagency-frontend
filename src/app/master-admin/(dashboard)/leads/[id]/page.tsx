@@ -29,6 +29,7 @@ import { LeadFormModal } from "@/components/master-admin/LeadFormModal";
 import { LeadFollowUpAdminPanel } from "@/components/master-admin/LeadFollowUpAdminPanel";
 import { LeadVisitsPanel } from "@/components/visits/LeadVisitsPanel";
 import { LeadQuotationPanel } from "@/components/quotations/LeadQuotationPanel";
+import { LinkedWorkOrdersPanel } from "@/components/leads/LinkedWorkOrdersPanel";
 import { useToast } from "@/components/master-admin/ui/ToastProvider";
 import { getLead, assignLead, updateLead, updateLeadQuality, type LeadInput } from "@/lib/api/leads";
 import { createWork } from "@/lib/api/works";
@@ -47,18 +48,37 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [selectedQuality, setSelectedQuality] = useState<LeadQuality | "">("");
   const [qualityReason, setQualityReason] = useState("");
   const [savingQuality, setSavingQuality] = useState(false);
+  const [error, setError] = useState("");
   const { push } = useToast();
   const { employeeById, employees } = useDirectory();
   const { user } = useAuth();
   const canManageLeads = user?.role !== "EMPLOYEE";
 
   useEffect(() => {
-    getLead(id).then((data) => {
-      setLead(data ?? null);
-      setSelectedQuality(data?.quality ?? "");
-    });
+    let active = true;
+    getLead(id)
+      .then((data) => {
+        if (!active) return;
+        setError("");
+        setLead(data ?? null);
+        setSelectedQuality(data?.quality ?? "");
+      })
+      .catch((reason: unknown) => {
+        if (!active) return;
+        setError(reason instanceof Error ? reason.message : "Failed to load lead details.");
+      });
+    return () => {
+      active = false;
+    };
   }, [id]);
 
+  if (error) {
+    return (
+      <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        {error}
+      </div>
+    );
+  }
   if (lead === null) notFound();
   if (lead === undefined) {
     return <div className="py-20 text-center text-sm text-neutral-400">Loading lead…</div>;
@@ -231,11 +251,35 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
               <div className="flex items-start gap-2.5">
                 <Globe className="mt-0.5 h-4 w-4 text-neutral-400" />
                 <div>
-                  <dt className="text-xs text-neutral-400">Source</dt>
-                  <dd className="text-sm font-semibold text-neutral-800">{lead.source}</dd>
+                  <dt className="text-xs text-neutral-400">Source &amp; Origin</dt>
+                  <dd className="text-sm font-semibold text-neutral-800">
+                    {lead.source}
+                    {lead.creationSource ? ` (${lead.creationSource.replaceAll("_", " ")})` : ""}
+                  </dd>
+                  {lead.createdByName && (
+                    <p className="mt-0.5 text-xs text-neutral-500">Created by {lead.createdByName}</p>
+                  )}
                 </div>
               </div>
+              {lead.locationAddress && (
+                <div>
+                  <dt className="text-xs text-neutral-400">Location / Address</dt>
+                  <dd className="text-sm font-semibold text-neutral-800">{lead.locationAddress}</dd>
+                </div>
+              )}
+              {lead.preferredContactTime && (
+                <div>
+                  <dt className="text-xs text-neutral-400">Preferred Contact Time</dt>
+                  <dd className="text-sm font-semibold text-neutral-800">{lead.preferredContactTime}</dd>
+                </div>
+              )}
             </dl>
+            {lead.notes && (
+              <div className="mt-4 rounded-control border border-border bg-surface-2/60 p-3">
+                <p className="label-caps text-[10px]">Additional Notes</p>
+                <p className="mt-1 whitespace-pre-wrap text-sm text-fg">{lead.notes}</p>
+              </div>
+            )}
           </Card>
 
           <Card>
@@ -296,6 +340,11 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             employees={employees}
           />
           <LeadQuotationPanel leadId={lead.id} audience="admin" />
+          <LinkedWorkOrdersPanel
+            leadId={lead.id}
+            audience="admin"
+            resolveEmployeeName={(empId) => employeeById(empId)?.name}
+          />
 
           <Card>
             <CardHeader title="WhatsApp Conversation" subtitle="Preview of the latest messages." action={
@@ -331,25 +380,42 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
 
         <div className="space-y-6">
           <Card>
-            <CardHeader title="Assignment" />
+            <CardHeader title="Sales Owner" subtitle="Independent of Work Order execution assignment." />
             {employee ? (
               <div className="flex items-center gap-3">
                 <Avatar name={employee.name} color={employee.avatarColor} />
                 <div>
-                  <p className="text-sm font-bold text-neutral-800">{employee.name}</p>
-                  <p className="text-xs text-neutral-500">{employee.role}</p>
-                  <p className="mt-1 text-[11px] text-neutral-400">Assigned {formatDate(lead.assignedDate)}</p>
+                  <p className="text-sm font-bold text-fg">{employee.name}</p>
+                  <p className="text-xs text-muted">{employee.role}</p>
+                  <p className="mt-1 text-[11px] text-subtle">Assigned {formatDate(lead.assignedDate)}</p>
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-neutral-400">Not yet assigned to an employee.</p>
+              <p className="text-sm text-muted">Not yet assigned to a Sales employee.</p>
+            )}
+            {lead.createdByName && (
+              <p className="mt-3 border-t border-border pt-3 text-xs text-muted">
+                Original creator: <span className="font-semibold text-fg">{lead.createdByName}</span>
+                {lead.creationSource ? ` · ${lead.creationSource.replaceAll("_", " ")}` : ""}
+              </p>
+            )}
+            {Boolean(lead.reassignmentHistory?.length) && (
+              <div className="mt-3 space-y-1.5 border-t border-border pt-3 text-[11px] text-muted">
+                <p className="label-caps text-[10px]">Sales Ownership History</p>
+                {[...(lead.reassignmentHistory ?? [])].reverse().slice(0, 4).map((item) => (
+                  <p key={item.id}>
+                    {item.fromEmployeeName || "Unassigned"} → <span className="font-semibold text-fg">{item.toEmployeeName}</span>
+                    {item.reassignedByName ? ` (${item.reassignedByName})` : ""}
+                  </p>
+                ))}
+              </div>
             )}
             <button
               type="button"
               onClick={() => setAssignOpen(true)}
-              className="mt-4 w-full rounded-xl border border-dashed border-black/15 py-2.5 text-sm font-semibold text-neutral-500 hover:border-brand-red/40 hover:text-brand-red"
+              className="mt-4 w-full rounded-control border border-dashed border-border-strong py-2.5 text-sm font-semibold text-muted transition-colors hover:border-accent hover:text-accent"
             >
-              {employee ? "Reassign Employee" : "Assign Employee"}
+              {employee ? "Reassign Sales Owner" : "Assign Sales Owner"}
             </button>
           </Card>
 
@@ -381,7 +447,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
               <button
                 type="submit"
                 disabled={savingQuality || !selectedQuality || selectedQuality === (lead.quality ?? "")}
-                className="w-full rounded-xl bg-neutral-950 py-2 text-xs font-bold text-white hover:bg-neutral-800 disabled:opacity-50"
+                className="w-full rounded-control bg-accent py-2 text-xs font-bold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
               >
                 {savingQuality ? "Updating…" : "Update Quality"}
               </button>

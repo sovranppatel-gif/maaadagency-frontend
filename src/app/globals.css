@@ -26,8 +26,8 @@
 
   --breakpoint-xs: 420px;
 
-  /* Master Admin "Oxide" tokens. Values live in app/master-admin/theme.css
-     and only resolve inside the admin (html[data-theme]). */
+  /* Unified CRM tokens. Values live in styles/crm-tokens.css
+     and resolve inside Master Admin & Employee portals (html[data-theme]). */
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);

@@ -5,12 +5,16 @@ export function ServiceCard({ service, index }: { service: Service; index: numbe
   const Icon = service.icon;
 
   return (
-    <article className="group relative flex h-full flex-col rounded-2xl border border-black/[0.08] bg-white p-6 transition duration-300 hover:-translate-y-1 hover:border-brand-red/30 hover:shadow-xl hover:shadow-black/[0.06] motion-reduce:hover:translate-y-0">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-black/[0.08] bg-white p-6 transition duration-300 hover:-translate-y-1.5 hover:border-brand-red/35 hover:shadow-xl hover:shadow-black/[0.07] motion-reduce:hover:translate-y-0">
+      <span
+        aria-hidden="true"
+        className="absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-gradient-to-r from-brand-red via-[#ff4b52] to-brand-red transition-transform duration-300 group-hover:scale-x-100"
+      />
       <div className="flex items-start justify-between">
-        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-gray text-brand-red transition-colors duration-300 group-hover:bg-brand-red group-hover:text-white">
+        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-gray text-brand-red transition duration-300 group-hover:scale-105 group-hover:bg-brand-red group-hover:text-white group-hover:shadow-md group-hover:shadow-brand-red/25">
           <Icon className="h-5 w-5" aria-hidden="true" />
         </span>
-        <span aria-hidden="true" className="font-display text-sm font-bold text-black/20">
+        <span aria-hidden="true" className="font-display text-sm font-bold text-black/20 transition-colors group-hover:text-brand-red/60">
           {String(index + 1).padStart(2, "0")}
         </span>
       </div>
@@ -26,7 +30,7 @@ export function ServiceCard({ service, index }: { service: Service; index: numbe
       >
         Enquire
         <span className="sr-only"> about {service.title}</span>
-        <ArrowRight className="h-4 w-4 text-brand-red transition-transform group-hover:translate-x-1" aria-hidden="true" />
+        <ArrowRight className="h-4 w-4 text-brand-red transition-transform duration-200 group-hover:translate-x-1.5" aria-hidden="true" />
       </a>
     </article>
   );

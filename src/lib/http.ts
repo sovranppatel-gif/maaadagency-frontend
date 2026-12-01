@@ -107,7 +107,8 @@ async function request<T>(path: string, options: RequestOptions = {}, isRetry = 
   }
 
   if (!res.ok || json?.success === false) {
-    const message = json?.error?.message ?? `Request failed (${res.status})`;
+    const method = rest.method ?? "GET";
+    const message = json?.error?.message ?? `Request failed (${res.status}) on ${method} ${path}`;
     throw new ApiError(res.status, message, json?.error?.details);
   }
 
@@ -152,7 +153,12 @@ async function requestBlob(
     } catch {
       json = null;
     }
-    throw new ApiError(res.status, json?.error?.message ?? `Request failed (${res.status})`, json?.error?.details);
+    const method = rest.method ?? "GET";
+    throw new ApiError(
+      res.status,
+      json?.error?.message ?? `Request failed (${res.status}) on ${method} ${path}`,
+      json?.error?.details
+    );
   }
   return res.blob();
 }

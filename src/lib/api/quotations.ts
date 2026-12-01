@@ -1,4 +1,5 @@
 import { ApiError, http, toQueryString } from "../http";
+import type { Priority, Work } from "../types";
 
 export type QuotationStatus =
   | "DRAFT"
@@ -16,6 +17,31 @@ export type QuotationApprovalStatus =
   | "APPROVED"
   | "REJECTED"
   | "REVISION_REQUESTED";
+
+export type CustomerDecisionStatus =
+  | "NOT_SENT"
+  | "SENT"
+  | "ACCEPTED"
+  | "REJECTED"
+  | "CHANGES_REQUESTED";
+
+export type CustomerDecisionEvidenceType =
+  | "EMAIL"
+  | "WHATSAPP"
+  | "SIGNED_DOCUMENT"
+  | "IN_PERSON"
+  | "PHONE_CALL"
+  | "OTHER";
+
+export interface CustomerDecisionRecord {
+  outcome: "ACCEPTED" | "REJECTED" | "CHANGES_REQUESTED";
+  evidenceType?: CustomerDecisionEvidenceType;
+  evidenceReference?: string;
+  note: string;
+  decidedAt: string;
+  recordedByName?: string;
+  quotationVersion?: number;
+}
 
 export interface QuotationLineItemInput {
   serviceId?: string;
@@ -75,11 +101,11 @@ export interface QuotationVersion {
   sentMethod?: "EMAIL" | "WHATSAPP" | "IN_PERSON" | "OTHER";
   rejectionType?: "APPROVAL" | "CUSTOMER";
   rejectionReason?: string;
-  customerDecision?: {
-    outcome: "ACCEPTED" | "REJECTED";
-    note: string;
-    decidedAt: string;
-  };
+  customerDecisionStatus?: CustomerDecisionStatus;
+  customerDecision?: CustomerDecisionRecord;
+  convertedWorkId?: string;
+  convertedWorkCode?: string;
+  convertedAt?: string;
   capturedAt?: string;
 }
 
@@ -103,6 +129,8 @@ export interface Quotation extends QuotationVersion {
   revisionRequestedAt?: string;
   rejectionReason?: string;
   rejectionType?: "APPROVAL" | "CUSTOMER";
+  customerDecisionHistory?: CustomerDecisionRecord[];
+  convertedByName?: string;
   versions: QuotationVersion[];
   history: QuotationHistoryEntry[];
   createdAt: string;
@@ -206,13 +234,48 @@ export async function recordQuotationSent(
   return http.post(`/quotations/${encodeURIComponent(id)}/sent`, { sentMethod }, actionOptions(key));
 }
 
+export interface CustomerDecisionInput {
+  decision: "ACCEPTED" | "REJECTED" | "CHANGES_REQUESTED";
+  evidenceType?: CustomerDecisionEvidenceType;
+  evidenceReference?: string;
+  note?: string;
+}
+
+export interface ConvertToWorkInput {
+  title: string;
+  description?: string;
+  scope?: string;
+  deliverables?: string;
+  service?: string;
+  priority: Priority;
+  startDate?: string;
+  deadline: string;
+  employeeId?: string;
+  projectId?: string;
+  teamDepartment?: string;
+  notes?: string;
+}
+
 export async function recordCustomerDecision(
   id: string,
-  decision: "ACCEPTED" | "REJECTED",
-  note: string,
-  key: string
+  input: CustomerDecisionInput | ("ACCEPTED" | "REJECTED" | "CHANGES_REQUESTED"),
+  noteOrKey: string,
+  maybeKey?: string
 ): Promise<Quotation> {
-  return http.post(`/quotations/${encodeURIComponent(id)}/customer-decision`, { decision, note }, actionOptions(key));
+  const payload =
+    typeof input === "string"
+      ? { decision: input, note: noteOrKey }
+      : input;
+  const key = typeof input === "string" ? (maybeKey ?? "") : noteOrKey;
+  return http.post(`/quotations/${encodeURIComponent(id)}/customer-decision`, payload, actionOptions(key));
+}
+
+export async function convertQuotationToWork(
+  id: string,
+  input: ConvertToWorkInput,
+  key: string
+): Promise<{ work: Work; quotation: Quotation; workRoute: string }> {
+  return http.post(`/quotations/${encodeURIComponent(id)}/convert-to-work`, input, actionOptions(key));
 }
 
 export async function expireQuotation(id: string, key: string): Promise<Quotation> {

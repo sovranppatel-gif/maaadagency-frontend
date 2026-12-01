@@ -1,29 +1,32 @@
 "use client";
 
-import { useInViewOnce } from "@/lib/useInViewOnce";
+import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 
 type RevealProps = {
   children: React.ReactNode;
   className?: string;
   delay?: number;
+  y?: number;
 };
 
-/**
- * Fade-up on first scroll into view. Pure CSS transition (see `.reveal` in
- * globals.css), so it ships almost no JS and is disabled automatically for
- * reduced-motion users and when scripting is unavailable.
- */
-export function Reveal({ children, className, delay = 0 }: RevealProps) {
-  const { ref, inView } = useInViewOnce<HTMLDivElement>();
+/** Smooth GPU fade-and-rise reveal when scrolled into view, honoring reduced motion. */
+export function Reveal({ children, className, delay = 0, y = 20 }: RevealProps) {
+  const reduced = useReducedMotion();
+
+  if (reduced) {
+    return <div className={className}>{children}</div>;
+  }
 
   return (
-    <div
-      ref={ref}
-      className={cn("reveal", inView && "is-visible", className)}
-      style={delay ? { transitionDelay: `${delay}s` } : undefined}
+    <motion.div
+      initial={{ opacity: 0, y }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.12 }}
+      transition={{ duration: 0.55, delay, ease: [0.16, 1, 0.3, 1] }}
+      className={cn(className)}
     >
       {children}
-    </div>
+    </motion.div>
   );
 }

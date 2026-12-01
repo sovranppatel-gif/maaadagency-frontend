@@ -5,7 +5,9 @@
 
 export type Role = "MASTER_ADMIN" | "ADMIN" | "EMPLOYEE";
 
-export type LeadSource = "WhatsApp" | "Website" | "Manual" | "Referral" | "Phone Call" | "Office Walk-in" | "Other";
+export type LeadSource = "WhatsApp" | "Website" | "Manual" | "EMPLOYEE_MANUAL" | "Referral" | "Phone Call" | "Office Walk-in" | "Other";
+
+export type CreationSource = "WHATSAPP_BOT" | "ADMIN_MANUAL" | "EMPLOYEE_MANUAL" | "EXCEL_IMPORT" | "WEBSITE" | "API" | "OTHER";
 
 export type Priority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
 
@@ -200,6 +202,17 @@ export interface LeadImportMetadata {
   importedAt?: string;
 }
 
+export interface LeadReassignmentItem {
+  id: string;
+  fromEmployeeId?: string | null;
+  fromEmployeeName?: string;
+  toEmployeeId: string;
+  toEmployeeName?: string;
+  reassignedByName?: string;
+  reason?: string;
+  timestamp: string;
+}
+
 export interface Lead {
   id: string;
   code?: string;
@@ -219,12 +232,21 @@ export interface Lead {
   deadline?: string;
   enquiryDate?: string;
   budget?: string;
+  locationAddress?: string;
+  preferredContactTime?: string;
+  notes?: string;
   source: LeadSource;
+  creationSource?: CreationSource;
+  createdByEmployeeId?: string;
+  createdByName?: string;
+  createdByRole?: Role;
   priority: Priority;
   quality?: LeadQuality | null;
   status: LeadStatus;
   assignedEmployeeId?: string;
   assignedDate?: string;
+  assignedByName?: string;
+  reassignmentHistory?: LeadReassignmentItem[];
   followUpLimit?: number;
   followUpReviewRequired?: boolean;
   followUpsClosed?: boolean;
@@ -258,14 +280,23 @@ export interface Work {
   id: string;
   code?: string;
   leadId?: string;
+  quotationId?: string;
+  quotationNumber?: string;
+  quotationVersion?: number;
+  acceptedAmountPaise?: number;
+  salesEmployeeId?: string;
   clientId: string;
   clientName: string;
   project?: { id: string; name: string; code?: string };
   employeeId?: string;
+  teamDepartment?: string;
   title: string;
   description: string;
+  scope?: string;
+  deliverables?: string;
   service: string;
   priority: Priority;
+  startDate?: string;
   deadline: string;
   status: WorkStatus;
   progress: number;

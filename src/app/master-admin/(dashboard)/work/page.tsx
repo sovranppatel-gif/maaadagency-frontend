@@ -40,11 +40,21 @@ function WorkPageInner() {
   const filters: WorkFilters = useMemo(() => ({ search, status }), [search, status]);
 
   useEffect(() => {
-    getWorks(filters).then((data) => {
-      setWorks(data);
-      setLoading(false);
-    });
-  }, [filters]);
+    let active = true;
+    getWorks(filters)
+      .then((data) => {
+        if (active) setWorks(data);
+      })
+      .catch((error) => {
+        if (active) push({ kind: "error", title: "Could not load work items", description: error instanceof Error ? error.message : "Please try again." });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [filters, push]);
 
   const { page, setPage, totalPages, pageItems, totalItems, pageSize } = usePagination(works, 8);
 
