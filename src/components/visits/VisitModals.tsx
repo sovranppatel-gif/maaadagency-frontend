@@ -18,6 +18,7 @@ import {
   visitOutcomeLabel,
   visitTypeLabel,
 } from "@/lib/api/visits";
+import { formatEmployeeOptionLabel, sortEmployeesForAssignment } from "@/lib/api/employees";
 import { formatDateTime } from "@/lib/format";
 import type { Employee, Lead, LeadVisit, VisitLocationType, VisitOutcome, VisitType } from "@/lib/types";
 
@@ -114,7 +115,7 @@ export function ScheduleVisitModal({
   return (
     <Modal open={open} onClose={submitting ? () => {} : onClose} title="Schedule Customer Visit" description="All times are interpreted in Asia/Kolkata (IST)." size="lg">
       <form onSubmit={handleSubmit} className="space-y-4">
-        {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+        {error && <p role="alert" className="rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger">{error}</p>}
 
         {!fixedLeadId && (
           <div>
@@ -192,8 +193,8 @@ export function ScheduleVisitModal({
             <label className={labelClass} htmlFor="visit-employee">Assigned Employee (defaults to lead assignee)</label>
             <select id="visit-employee" value={assignedEmployeeId} onChange={(e) => setAssignedEmployeeId(e.target.value)} className={inputClass}>
               <option value="">Use lead assignee</option>
-              {employees.filter((emp) => emp.isActive !== false).map((emp) => (
-                <option key={emp.id} value={emp.id}>{emp.name} ({emp.role})</option>
+              {sortEmployeesForAssignment(employees.filter((emp) => emp.isActive !== false)).map((emp) => (
+                <option key={emp.id} value={emp.id}>{formatEmployeeOptionLabel(emp)}</option>
               ))}
             </select>
           </div>
@@ -260,7 +261,7 @@ export function RescheduleVisitModal({
   return (
     <Modal open onClose={submitting ? () => {} : onClose} title={`Reschedule ${visit.code ?? "Visit"}`} description="Previous schedule is preserved in visit history.">
       <form onSubmit={handleSubmit} className="space-y-4">
-        {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+        {error && <p role="alert" className="rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger">{error}</p>}
         <div>
           <label className={labelClass} htmlFor="resched-start">New Start Date & Time (IST) *</label>
           <input id="resched-start" type="datetime-local" required value={scheduledStart} onChange={(e) => setScheduledStart(e.target.value)} className={inputClass} />
@@ -340,7 +341,7 @@ export function CompleteVisitModal({
   return (
     <Modal open onClose={submitting ? () => {} : onClose} title={`Mark ${visit.code ?? "Visit"} Done`} description="Does not alter Lead Quality or Workflow Status automatically.">
       <form onSubmit={handleSubmit} className="space-y-4">
-        {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+        {error && <p role="alert" className="rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger">{error}</p>}
         <div>
           <label className={labelClass} htmlFor="complete-outcome">Outcome *</label>
           <select id="complete-outcome" value={outcome} onChange={(e) => setOutcome(e.target.value as VisitOutcome)} className={inputClass}>
@@ -403,7 +404,7 @@ export function CancelVisitModal({
   return (
     <Modal open onClose={submitting ? () => {} : onClose} title={`Cancel ${visit.code ?? "Visit"}`} description="Visit history is preserved; cancelled visits cannot be reopened.">
       <form onSubmit={handleSubmit} className="space-y-4">
-        {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+        {error && <p role="alert" className="rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger">{error}</p>}
         <div>
           <label className={labelClass} htmlFor="cancel-reason">Cancellation Reason *</label>
           <textarea id="cancel-reason" required minLength={2} maxLength={1000} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className={inputClass} />
@@ -442,8 +443,8 @@ export function VisitDetailModal({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <VisitStatusBadge status={visit.status} />
-            <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-700">{visitTypeLabel(visit.visitType)}</span>
-            <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-700">{visitLocationLabel(visit.locationType)}</span>
+            <span className="rounded-full border border-border bg-surface-2 px-2.5 py-1 text-xs font-semibold text-fg">{visitTypeLabel(visit.visitType)}</span>
+            <span className="rounded-full border border-border bg-surface-2 px-2.5 py-1 text-xs font-semibold text-fg">{visitLocationLabel(visit.locationType)}</span>
           </div>
           {isActive && (
             <div className="flex flex-wrap gap-2">
@@ -454,31 +455,31 @@ export function VisitDetailModal({
           )}
         </div>
 
-        <dl className="grid grid-cols-1 gap-3 rounded-xl bg-neutral-50 p-4 text-sm sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-3 rounded-control border border-border bg-surface-2/60 p-4 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-xs text-neutral-400">Scheduled (IST)</dt>
-            <dd className="mt-0.5 flex items-center gap-1.5 font-semibold text-neutral-800">
-              <CalendarClock className="h-4 w-4 text-neutral-400" />
+            <dt className="label-caps text-[10px]">Scheduled (IST)</dt>
+            <dd className="mt-0.5 flex items-center gap-1.5 font-semibold text-fg">
+              <CalendarClock className="h-4 w-4 text-muted" aria-hidden />
               {formatDateTime(visit.scheduledStart)}
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-neutral-400">Assigned Employee</dt>
-            <dd className="mt-0.5 font-semibold text-neutral-800">{visit.assignedEmployee?.name ?? "Unassigned"}</dd>
+            <dt className="label-caps text-[10px]">Assigned Employee</dt>
+            <dd className="mt-0.5 font-semibold text-fg">{visit.assignedEmployee?.name ?? "Unassigned"}</dd>
           </div>
           <div className="sm:col-span-2">
-            <dt className="text-xs text-neutral-400">Location / Meeting</dt>
-            <dd className="mt-0.5 flex items-center gap-1.5 font-semibold text-neutral-800">
+            <dt className="label-caps text-[10px]">Location / Meeting</dt>
+            <dd className="mt-0.5 flex items-center gap-1.5 font-semibold text-fg">
               {visit.meetingLink ? (
                 <>
-                  <Video className="h-4 w-4 text-blue-600" />
-                  <a href={visit.meetingLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-blue-600 underline">
-                    {visit.meetingLink} <ExternalLink className="h-3 w-3" />
+                  <Video className="h-4 w-4 text-info" aria-hidden />
+                  <a href={visit.meetingLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 break-all text-info underline">
+                    {visit.meetingLink} <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
                   </a>
                 </>
               ) : (
                 <>
-                  <MapPin className="h-4 w-4 text-neutral-400" />
+                  <MapPin className="h-4 w-4 text-muted" aria-hidden />
                   {visit.locationAddress || "—"}
                 </>
               )}
@@ -486,54 +487,54 @@ export function VisitDetailModal({
           </div>
           {visit.customerContactPerson && (
             <div>
-              <dt className="text-xs text-neutral-400">Contact Person</dt>
-              <dd className="mt-0.5 font-semibold text-neutral-800">{visit.customerContactPerson}</dd>
+              <dt className="label-caps text-[10px]">Contact Person</dt>
+              <dd className="mt-0.5 font-semibold text-fg">{visit.customerContactPerson}</dd>
             </div>
           )}
           {visit.outcome && (
             <div>
-              <dt className="text-xs text-neutral-400">Outcome</dt>
-              <dd className="mt-0.5 font-semibold text-emerald-700">{visitOutcomeLabel(visit.outcome)}</dd>
+              <dt className="label-caps text-[10px]">Outcome</dt>
+              <dd className="mt-0.5 font-semibold text-success">{visitOutcomeLabel(visit.outcome)}</dd>
             </div>
           )}
           {visit.customerResponse && (
             <div className="sm:col-span-2">
-              <dt className="text-xs text-neutral-400">Customer Response</dt>
-              <dd className="mt-0.5 whitespace-pre-wrap text-neutral-700">{visit.customerResponse}</dd>
+              <dt className="label-caps text-[10px]">Customer Response</dt>
+              <dd className="mt-0.5 whitespace-pre-wrap text-fg">{visit.customerResponse}</dd>
             </div>
           )}
           {visit.notes && (
             <div className="sm:col-span-2">
-              <dt className="text-xs text-neutral-400">Notes</dt>
-              <dd className="mt-0.5 whitespace-pre-wrap text-neutral-700">{visit.notes}</dd>
+              <dt className="label-caps text-[10px]">Notes</dt>
+              <dd className="mt-0.5 whitespace-pre-wrap text-fg">{visit.notes}</dd>
             </div>
           )}
           {visit.cancellationReason && (
             <div className="sm:col-span-2">
-              <dt className="text-xs text-neutral-400">Cancellation Reason</dt>
-              <dd className="mt-0.5 text-red-700">{visit.cancellationReason}</dd>
+              <dt className="label-caps text-[10px]">Cancellation Reason</dt>
+              <dd className="mt-0.5 text-danger">{visit.cancellationReason}</dd>
             </div>
           )}
         </dl>
 
         <div>
-          <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-neutral-500">Event History</h3>
+          <h3 className="label-caps mb-2 text-[10px]">Event History</h3>
           <ol className="space-y-2">
             {[...(visit.history ?? [])].reverse().map((item) => (
-              <li key={item.id} className="rounded-xl border border-black/6 p-3 text-xs">
+              <li key={item.id} className="rounded-control border border-border bg-surface-2/40 p-3 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-neutral-800">
+                  <span className="font-bold text-fg">
                     {item.eventType}
                     {item.previousStatus && item.newStatus ? ` (${item.previousStatus} → ${item.newStatus})` : ""}
                   </span>
-                  <span className="text-neutral-400">{formatDateTime(item.timestamp)} · {item.actorName}</span>
+                  <span className="text-muted">{formatDateTime(item.timestamp)} · {item.actorName}</span>
                 </div>
                 {item.previousSchedule?.start && item.newSchedule?.start && (
-                  <p className="mt-1 text-neutral-600">
+                  <p className="mt-1 text-muted">
                     {formatDateTime(item.previousSchedule.start)} → {formatDateTime(item.newSchedule.start)}
                   </p>
                 )}
-                {item.note && <p className="mt-1 text-neutral-600">{item.note}</p>}
+                {item.note && <p className="mt-1 text-muted">{item.note}</p>}
               </li>
             ))}
           </ol>

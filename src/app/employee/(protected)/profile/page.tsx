@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, Loader2, UserRound } from "lucide-react";
 import { Card } from "@/components/master-admin/ui/Card";
+import { PushNotificationCard } from "@/components/notifications/PushNotificationCard";
 import { getEmployee } from "@/lib/api/employees";
 import { http } from "@/lib/http";
 import { useAuth } from "@/lib/auth-context";
@@ -198,6 +199,8 @@ export default function EmployeeProfilePage() {
           </div>
         </form>
       </Card>
+
+      <PushNotificationCard />
     </div>
   );
 }

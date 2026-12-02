@@ -13,8 +13,10 @@ import {
   FileText,
   LayoutDashboard,
   LogOut,
+  Mail,
   MapPin,
   Menu,
+  MessageSquare,
   Moon,
   PlusCircle,
   Sun,
@@ -30,7 +32,7 @@ import { useEscape } from "@/lib/hooks";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
-type EmployeeNavGroup = "Overview" | "Lead Management" | "Work Management" | "Workspace";
+type EmployeeNavGroup = "Overview" | "Lead Management" | "Work Management" | "Communication" | "Workspace";
 
 interface EmployeeNavItem {
   label: string;
@@ -39,16 +41,18 @@ interface EmployeeNavItem {
   group: EmployeeNavGroup;
 }
 
-const navGroups: EmployeeNavGroup[] = ["Overview", "Lead Management", "Work Management", "Workspace"];
+const navGroups: EmployeeNavGroup[] = ["Overview", "Lead Management", "Work Management", "Communication", "Workspace"];
 
 const navigation: EmployeeNavItem[] = [
   { label: "Dashboard", href: "/employee/dashboard", icon: LayoutDashboard, group: "Overview" },
-  { label: "My Leads", href: "/employee/leads", icon: Users, group: "Lead Management" },
   { label: "Add New Lead", href: "/employee/leads/new", icon: PlusCircle, group: "Lead Management" },
+  { label: "My Leads", href: "/employee/leads", icon: Users, group: "Lead Management" },
   { label: "My Follow-ups", href: "/employee/follow-ups", icon: CalendarClock, group: "Lead Management" },
   { label: "Customer Visits", href: "/employee/visits", icon: MapPin, group: "Lead Management" },
   { label: "My Quotations", href: "/employee/quotations", icon: FileText, group: "Lead Management" },
   { label: "My Tasks / Work Orders", href: "/employee/tasks", icon: ClipboardList, group: "Work Management" },
+  { label: "Team Chat", href: "/employee/chat", icon: MessageSquare, group: "Communication" },
+  { label: "Emails & Payments", href: "/employee/communications", icon: Mail, group: "Communication" },
   { label: "Notifications", href: "/employee/notifications", icon: Bell, group: "Workspace" },
   { label: "My Profile", href: "/employee/profile", icon: UserRound, group: "Workspace" },
 ];

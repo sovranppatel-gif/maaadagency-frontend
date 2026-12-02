@@ -1,4 +1,4 @@
-import type { AppNotification, NotificationCategory } from "@/lib/types";
+import type { AppNotification, NotificationCategory, NotificationPreferences } from "@/lib/types";
 import { http, toQueryString } from "../http";
 
 export interface NotificationPageFilters {
@@ -54,4 +54,29 @@ export async function markRead(id: string, read = true): Promise<void> {
 export async function getUnreadCount(): Promise<number> {
   const res = await http.get<{ unread: number }>("/notifications/unread-count", { cache: "no-store" });
   return res.unread;
+}
+
+export async function registerPushDevice(payload: {
+  token: string;
+  platform?: "WEB" | "ANDROID" | "IOS";
+  deviceLabel?: string;
+}): Promise<void> {
+  await http.post("/notifications/devices", payload);
+}
+
+export async function unregisterPushDevice(token: string): Promise<void> {
+  await http.del("/notifications/devices", { body: { token } });
+}
+
+export async function getNotificationPreferences(): Promise<{
+  preferences: NotificationPreferences;
+  activeDevices: number;
+}> {
+  return http.get("/notifications/preferences", { cache: "no-store" });
+}
+
+export async function updateNotificationPreferences(
+  patch: Partial<NotificationPreferences>
+): Promise<{ preferences: NotificationPreferences }> {
+  return http.patch("/notifications/preferences", patch);
 }

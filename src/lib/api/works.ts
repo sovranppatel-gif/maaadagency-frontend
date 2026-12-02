@@ -60,7 +60,7 @@ export async function getWorkStats(): Promise<WorkStats> {
 
 export async function getWork(id: string): Promise<Work | undefined> {
   try {
-    return await http.get<Work>(`/works/${id}`);
+    return await http.get<Work>(`/works/${encodeURIComponent(id)}`, { cache: "no-store" });
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) return undefined;
     throw err;

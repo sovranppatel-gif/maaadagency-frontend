@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Download, Inbox, PlusCircle, Search } from "lucide-react";
+import { AlertCircle, Download, Inbox, PlusCircle, RotateCcw, Search } from "lucide-react";
 import { EmployeePagination } from "@/components/employee/EmployeePagination";
 import { Card } from "@/components/master-admin/ui/Card";
 import { EmptyState } from "@/components/master-admin/ui/EmptyState";
@@ -10,6 +10,8 @@ import { PriorityBadge } from "@/components/master-admin/ui/PriorityBadge";
 import { LEAD_QUALITIES, QualityBadge } from "@/components/master-admin/ui/QualityBadge";
 import { StatusBadge } from "@/components/master-admin/ui/StatusBadge";
 import { ExportLeadsModal } from "@/components/leads/ExportLeadsModal";
+import { useAuth } from "@/lib/auth-context";
+import { ApiError } from "@/lib/http";
 import { getLeadsPage } from "@/lib/api/leads";
 import { formatDate } from "@/lib/format";
 import type { Lead, LeadQuality, LeadStatus, Priority } from "@/lib/types";
@@ -20,6 +22,7 @@ const priorities: Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 const qualities: (LeadQuality | "UNCLASSIFIED")[] = [...LEAD_QUALITIES, "UNCLASSIFIED"];
 
 export default function EmployeeLeadsPage() {
+  const { user, loading: authLoading } = useAuth();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -28,11 +31,13 @@ export default function EmployeeLeadsPage() {
   const [priority, setPriority] = useState<Priority | "All">("All");
   const [quality, setQuality] = useState<LeadQuality | "UNCLASSIFIED" | "All">("All");
   const [createdByMe, setCreatedByMe] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
 
   useEffect(() => {
+    if (authLoading || !user?.employeeId) return;
     let active = true;
     getLeadsPage({
       page,
@@ -51,7 +56,13 @@ export default function EmployeeLeadsPage() {
         setError("");
       })
       .catch((reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : "Could not load your leads.");
+        if (!active) return;
+        setLeads([]);
+        if (reason instanceof ApiError && reason.status === 401) {
+          setError("Your session expired. Please sign in again.");
+        } else {
+          setError(reason instanceof Error ? reason.message : "Could not load your leads.");
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -59,7 +70,7 @@ export default function EmployeeLeadsPage() {
     return () => {
       active = false;
     };
-  }, [page, search, status, priority, quality, createdByMe]);
+  }, [authLoading, user?.employeeId, page, search, status, priority, quality, createdByMe, refreshKey]);
 
   function updateFilter(update: () => void) {
     setPage(1);
@@ -68,11 +79,34 @@ export default function EmployeeLeadsPage() {
     update();
   }
 
+  function handleRetry() {
+    setLoading(true);
+    setError("");
+    setRefreshKey((n) => n + 1);
+  }
+
+  if (!authLoading && !user?.employeeId) {
+    return (
+      <div role="alert" className="rounded-card border border-warning/30 bg-warning-soft p-4 text-sm text-warning">
+        No active employee profile is linked to this login account. Contact your Master Admin.
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <section className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted">Leads currently assigned to your employee account.</p>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleRetry}
+            disabled={loading}
+            className="inline-flex items-center gap-2 rounded-control border border-border bg-surface px-3.5 py-2 text-xs font-bold text-fg transition-colors hover:bg-surface-2 disabled:opacity-50"
+          >
+            <RotateCcw className="h-4 w-4 text-muted" aria-hidden />
+            Refresh
+          </button>
           <button
             type="button"
             onClick={() => updateFilter(() => setCreatedByMe((current) => !current))}
@@ -156,18 +190,29 @@ export default function EmployeeLeadsPage() {
         </div>
       </Card>
 
-      {error && (
-        <p role="alert" className="rounded-card border border-danger/30 bg-danger-soft p-3 text-sm text-danger">
-          {error}
-        </p>
-      )}
-
       <Card padded={false} className="overflow-hidden">
         {loading ? (
           <div className="space-y-3 p-4">
             {[1, 2, 3].map((item) => (
               <div key={item} className="skeleton h-20" />
             ))}
+          </div>
+        ) : error ? (
+          <div role="alert" className="flex flex-col items-start gap-3 p-5 sm:p-6">
+            <div className="flex items-start gap-2.5 text-danger">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+              <div>
+                <p className="text-sm font-bold">Could not load your assigned leads</p>
+                <p className="mt-1 text-xs opacity-90">{error}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleRetry}
+              className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3.5 py-2 text-xs font-bold text-accent-fg transition-colors hover:bg-accent-hover"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Retry
+            </button>
           </div>
         ) : leads.length === 0 ? (
           <div className="p-4 sm:p-6">
@@ -242,7 +287,7 @@ export default function EmployeeLeadsPage() {
             </ul>
           </>
         )}
-        {!loading && totalPages > 1 && (
+        {!loading && !error && totalPages > 1 && (
           <EmployeePagination
             page={page}
             totalPages={totalPages}

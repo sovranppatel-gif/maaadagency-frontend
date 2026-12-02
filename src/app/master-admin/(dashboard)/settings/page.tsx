@@ -1,11 +1,13 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   SlidersHorizontal,
   MessageCircle,
   Bell,
+  Mail,
   Users,
   Inbox,
   ClipboardList,
@@ -27,6 +29,7 @@ import { cn } from "@/lib/utils";
 const sections = [
   { id: "general", label: "General Settings", icon: SlidersHorizontal },
   { id: "whatsapp", label: "WhatsApp API", icon: MessageCircle },
+  { id: "communications", label: "Firebase & Email", icon: Mail },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "employees", label: "Employees", icon: Users },
   { id: "leads", label: "Lead Settings", icon: Inbox },
@@ -265,7 +268,22 @@ function SettingsInner() {
       <Card>
         <CardHeader title={sections.find((s) => s.id === active)?.label || ""} />
         {active === "whatsapp" && <WhatsAppSettings />}
-        {active !== "whatsapp" && <Placeholder label={sections.find((s) => s.id === active)?.label || ""} />}
+        {active === "communications" && (
+          <div className="space-y-4">
+            <p className="text-sm text-neutral-600">
+              Manage Firebase Admin, FCM Web Push readiness, Nodemailer SMTP provider configuration, 12 CRM email templates, scheduled reminders, and opt-out suppressions in the Communication Center.
+            </p>
+            <Link
+              href="/master-admin/communications"
+              className="inline-flex items-center gap-2 rounded-xl bg-brand-red px-4 py-2.5 text-xs font-bold text-white hover:opacity-90"
+            >
+              <Mail className="h-4 w-4" /> Open Communication &amp; Email Center
+            </Link>
+          </div>
+        )}
+        {active !== "whatsapp" && active !== "communications" && (
+          <Placeholder label={sections.find((s) => s.id === active)?.label || ""} />
+        )}
       </Card>
     </div>
   );

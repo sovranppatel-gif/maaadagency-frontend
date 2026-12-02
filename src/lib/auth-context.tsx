@@ -4,6 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { usePathname } from "next/navigation";
 import { http, ApiError } from "./http";
 import { clearAuth, getAccessToken, portalForPath, setAccessToken, type AuthPortal } from "./auth-storage";
+import { signOutFirebase } from "./firebase/auth";
+import { disableWebPushNotifications, getStoredFcmToken } from "./firebase/messaging";
 import type { AdminUser } from "./types";
 
 interface LoginResponse {
@@ -111,8 +113,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [portal]);
 
   const logout = useCallback(async () => {
+    const fcmToken = getStoredFcmToken();
     try {
-      await http.post("/auth/logout", undefined, { skipAuthRetry: true, portal });
+      await disableWebPushNotifications();
+      await signOutFirebase();
+      await http.post("/auth/logout", fcmToken ? { deviceToken: fcmToken } : undefined, {
+        skipAuthRetry: true,
+        portal,
+      });
     } catch {
       // Best-effort: clear only this portal's local session.
     }

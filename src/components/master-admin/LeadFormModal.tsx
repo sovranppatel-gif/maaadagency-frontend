@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import type { Lead, LeadQuality, LeadSource, Priority } from "@/lib/types";
 import type { LeadInput } from "@/lib/api/leads";
+import { formatEmployeeOptionLabel, sortEmployeesForAssignment } from "@/lib/api/employees";
 import { useDirectory } from "@/lib/directory";
 import { useToast } from "@/components/master-admin/ui/ToastProvider";
 import { Modal } from "@/components/master-admin/ui/Modal";
@@ -112,7 +113,17 @@ export function LeadFormModal({
     setSubmitting(true);
     try {
       await onSave(data, requestKey);
-      push({ kind: "success", title: lead ? "Lead updated" : "Lead created" });
+      const assignedEmp = !lead && data.assignedEmployeeId
+        ? employees.find((item) => item.id === data.assignedEmployeeId)
+        : undefined;
+      push({
+        kind: "success",
+        title: lead
+          ? "Lead updated"
+          : assignedEmp
+            ? `Lead created & assigned to ${assignedEmp.name}`
+            : "Lead created",
+      });
       onClose();
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not save this lead. Please try again.";
@@ -292,10 +303,21 @@ export function LeadFormModal({
                 className="w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/20"
               >
                 <option value="">Unassigned</option>
-                {employees.map((employee) => (
-                  <option key={employee.id} value={employee.id}>{employee.name}</option>
+                {sortEmployeesForAssignment(employees.filter((employee) => employee.isActive !== false)).map((employee) => (
+                  <option key={employee.id} value={employee.id}>
+                    {formatEmployeeOptionLabel(employee)}
+                  </option>
                 ))}
               </select>
+              {(() => {
+                const chosen = employees.find((e) => e.id === values.assignedEmployeeId);
+                if (!chosen || !chosen.loginStatus || chosen.loginStatus === "ACTIVE") return null;
+                return (
+                  <p className="mt-1.5 rounded-lg border border-warning/30 bg-warning-soft px-2.5 py-1.5 text-[11px] font-medium text-warning">
+                    This profile ({chosen.code ?? chosen.name}) has {chosen.loginStatus === "NO_LOGIN" ? "no employee portal login yet" : chosen.loginStatus === "DISABLED" ? "a disabled portal login" : "a pending setup link"} — they won&apos;t see this lead under an active login account.
+                  </p>
+                );
+              })()}
             </label>
           )}
           <label className="block">

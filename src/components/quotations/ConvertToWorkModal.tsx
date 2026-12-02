@@ -5,6 +5,7 @@ import { Loader2, Workflow } from "lucide-react";
 import { Modal } from "@/components/master-admin/ui/Modal";
 import { useToast } from "@/components/master-admin/ui/ToastProvider";
 import { getProjects } from "@/lib/api/projects";
+import { formatEmployeeOptionLabel, sortEmployeesForAssignment } from "@/lib/api/employees";
 import { useDirectory } from "@/lib/directory";
 import { convertQuotationToWork, formatPaise, type Quotation } from "@/lib/api/quotations";
 import type { EmployeeDepartment, Priority, Project, Work } from "@/lib/types";
@@ -195,12 +196,21 @@ export function ConvertToWorkModal({
               className={inputClass}
             >
               <option value="">Leave Unassigned (Assign later)</option>
-              {activeEmployees.map((emp) => (
+              {sortEmployeesForAssignment(activeEmployees).map((emp) => (
                 <option key={emp.id} value={emp.id}>
-                  {emp.name} · {emp.department ?? emp.role}
+                  {formatEmployeeOptionLabel(emp)}
                 </option>
               ))}
             </select>
+            {(() => {
+              const chosen = activeEmployees.find((e) => e.id === employeeId);
+              if (!chosen || !chosen.loginStatus || chosen.loginStatus === "ACTIVE") return null;
+              return (
+                <p className="mt-1.5 rounded-control border border-warning/30 bg-warning-soft px-2.5 py-1.5 text-[11px] font-medium text-warning">
+                  Selected profile ({chosen.code ?? chosen.name}) has no active portal login. If they sign in under another profile, they will not see this Work Order.
+                </p>
+              );
+            })()}
           </label>
 
           <label className="text-xs font-semibold text-muted">

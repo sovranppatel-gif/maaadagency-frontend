@@ -111,9 +111,17 @@ function LeadsPageInner() {
   }
 
   async function handleCreate(data: LeadInput, idempotencyKey?: string) {
-    await createLead(data, idempotencyKey);
+    let created = await createLead(data, idempotencyKey);
+    if (data.assignedEmployeeId && String(created.assignedEmployeeId ?? "") !== String(data.assignedEmployeeId)) {
+      const assigned = await assignLead(created.id, data.assignedEmployeeId);
+      if (!assigned || String(assigned.assignedEmployeeId ?? "") !== String(data.assignedEmployeeId)) {
+        throw new Error("Lead was created, but assigning the selected employee failed.");
+      }
+      created = assigned;
+    }
     setPage(1);
     setVersion((v) => v + 1);
+    reloadStats();
   }
 
   const total = stats?.total ?? meta.total;

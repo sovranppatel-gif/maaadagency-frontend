@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ClipboardCheck, Loader2 } from "lucide-react";
+import { ArrowUpRight, ClipboardCheck, Loader2, Lock } from "lucide-react";
 import { Card, CardHeader } from "@/components/master-admin/ui/Card";
 import { PriorityBadge } from "@/components/master-admin/ui/PriorityBadge";
 import { StatusBadge } from "@/components/master-admin/ui/StatusBadge";
+import { useAuth } from "@/lib/auth-context";
 import { getWorksPage } from "@/lib/api/works";
 import { formatDate } from "@/lib/format";
 import type { Work } from "@/lib/types";
@@ -19,6 +20,7 @@ export function LinkedWorkOrdersPanel({
   audience: "admin" | "employee";
   resolveEmployeeName?: (employeeId?: string) => string | undefined;
 }) {
+  const { user } = useAuth();
   const [works, setWorks] = useState<Work[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -66,24 +68,43 @@ export function LinkedWorkOrdersPanel({
       ) : (
         <ul className="divide-y divide-border">
           {works.map((work) => {
-            const assigneeName = resolveEmployeeName?.(work.employeeId);
-            const detailHref = audience === "admin" ? `/master-admin/work/${work.id}` : `/employee/tasks/${work.code ?? work.id}`;
+            const isAssignedExecutor =
+              audience === "employee" &&
+              Boolean(user?.employeeId && work.employeeId && String(work.employeeId) === String(user.employeeId));
+            const canOpenTask = audience === "admin" || isAssignedExecutor;
+            const assigneeLabel =
+              audience === "admin"
+                ? resolveEmployeeName?.(work.employeeId)
+                : isAssignedExecutor
+                  ? `${user?.name ?? "You"} (Your Task)`
+                  : work.teamDepartment
+                    ? `${work.teamDepartment} Team`
+                    : work.employeeId
+                      ? "Execution Team Assigned"
+                      : "Unassigned";
+            const detailHref = audience === "admin"
+              ? `/master-admin/work/${work.id}`
+              : `/employee/tasks/${work.code ?? work.id}`;
             return (
               <li key={work.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  {audience === "admin" ? (
-                    <Link href={detailHref} className="truncate font-semibold text-fg hover:text-accent">
-                      {work.code ? `${work.code} · ` : ""}{work.title}
+                  {canOpenTask ? (
+                    <Link href={detailHref} className="inline-flex max-w-full items-center gap-1.5 truncate font-semibold text-fg hover:text-accent">
+                      <span className="truncate">{work.code ? `${work.code} · ` : ""}{work.title}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
                     </Link>
                   ) : (
-                    <p className="truncate font-semibold text-fg">
-                      {work.code ? `${work.code} · ` : ""}{work.title}
+                    <p className="inline-flex max-w-full items-center gap-1.5 truncate font-semibold text-fg">
+                      <span className="truncate">{work.code ? `${work.code} · ` : ""}{work.title}</span>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-medium text-muted">
+                        <Lock className="h-2.5 w-2.5" aria-hidden /> View-only
+                      </span>
                     </p>
                   )}
                   <p className="mt-0.5 text-xs text-muted">
                     {work.service}
                     {work.quotationNumber ? ` · From ${work.quotationNumber}${work.quotationVersion ? ` v${work.quotationVersion}` : ""}` : ""}
-                    {assigneeName ? ` · Execution: ${assigneeName}` : ""}
+                    {assigneeLabel ? ` · ${assigneeLabel}` : ""}
                     {work.deadline ? ` · Due ${formatDate(work.deadline)}` : ""}
                   </p>
                 </div>

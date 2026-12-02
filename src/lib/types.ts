@@ -213,6 +213,21 @@ export interface LeadReassignmentItem {
   timestamp: string;
 }
 
+export type DealStatus = "OPEN" | "CLOSURE_REQUESTED" | "CLOSED_LOST" | "WON";
+
+export interface DealClosureRequest {
+  status: "NONE" | "REQUESTED" | "APPROVED" | "REJECTED";
+  reasonCategory?: string;
+  reason?: string;
+  quotationId?: string;
+  quotationNumber?: string;
+  requestedByName?: string;
+  requestedAt?: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  reviewNote?: string;
+}
+
 export interface Lead {
   id: string;
   code?: string;
@@ -250,6 +265,8 @@ export interface Lead {
   followUpLimit?: number;
   followUpReviewRequired?: boolean;
   followUpsClosed?: boolean;
+  dealStatus?: DealStatus;
+  dealClosureRequest?: DealClosureRequest;
   attachments: Attachment[];
   activity: ActivityItem[];
   qualityHistory?: LeadQualityHistoryItem[];
@@ -324,6 +341,7 @@ export interface Employee {
   city?: string;
   reportingManager?: string | { id: string; name: string; code?: string };
   isActive?: boolean;
+  loginStatus?: "NO_LOGIN" | "INVITATION_PENDING" | "ACTIVE" | "DISABLED";
   avatarColor: string;
   availability: Availability;
   activeWorks: number;
@@ -512,4 +530,186 @@ export interface AdminUser {
   role: Role;
   avatarColor: string;
   employeeId?: string;
+}
+
+export interface NotificationPreferences {
+  inApp: boolean;
+  push: boolean;
+  email: boolean;
+  mutedEvents: string[];
+}
+
+export interface CommunicationStatus {
+  firebaseConfigured: boolean;
+  firebaseProjectId: string;
+  fcmNotificationsEnabled: boolean;
+  emailConfigured: boolean;
+  emailProvider: string | null;
+  emailReason?: string;
+  emailAutomationEnabled: boolean;
+}
+
+export interface EmailTemplateRecord {
+  id: string;
+  key: string;
+  name: string;
+  category: "SECURITY" | "QUOTATION" | "WORK" | "PAYMENT";
+  subject: string;
+  htmlBody: string;
+  textBody: string;
+  allowedVariables: string[];
+  active: boolean;
+  version: number;
+  updatedByName?: string;
+  updatedAt?: string;
+}
+
+export type EmailJobStatus = "QUEUED" | "PROCESSING" | "SENT" | "FAILED" | "CANCELLED" | "SUPPRESSED";
+
+export interface EmailJobRecord {
+  id: string;
+  templateKey: string;
+  templateVersion: number;
+  category: "SECURITY" | "QUOTATION" | "WORK" | "PAYMENT" | "MANUAL";
+  recipientEmail: string;
+  recipientName: string;
+  relatedModel: string;
+  relatedId?: string;
+  relatedCode?: string;
+  leadId?: string;
+  quotationId?: string;
+  workId?: string;
+  paymentId?: string;
+  subject: string;
+  textBody: string;
+  attachmentType: "NONE" | "QUOTATION_PDF";
+  scheduledAt: string;
+  status: EmailJobStatus;
+  attemptCount: number;
+  maxAttempts: number;
+  provider?: string;
+  providerMessageId?: string;
+  deliveryEvent?: string;
+  lastError?: string;
+  suppressionReason?: string;
+  approvalRequired: boolean;
+  approvedByName?: string;
+  createdByName?: string;
+  processedAt?: string;
+  createdAt: string;
+}
+
+export interface CommunicationSettingsData {
+  firebase: {
+    configured: boolean;
+    projectId: string;
+    credentialSource: string;
+    reason: string;
+  };
+  email: {
+    configured: boolean;
+    activeProvider: string | null;
+    providerPreference: "smtp";
+    smtpConfigured: boolean;
+    smtpHost: string;
+    smtpPort: number;
+    smtpSecure: boolean;
+    smtpUser: string;
+    passwordConfigured: boolean;
+    senderMatchesSmtpUser: boolean;
+    senderName: string;
+    senderEmail: string;
+    replyToEmail: string;
+    webhookSecretConfigured: boolean;
+    reason: string;
+  };
+  config: {
+    emailAutomationEnabled: boolean;
+    fcmNotificationsEnabled: boolean;
+    approvalRequiredForScheduled: boolean;
+    senderName: string;
+    senderEmail: string;
+    replyToEmail: string;
+    providerPreference: "smtp";
+  };
+  suppressionCount: number;
+  cronConfigured: boolean;
+}
+
+export type PaymentStatus = "UNPAID" | "PARTIALLY_PAID" | "PAID" | "OVERDUE" | "CANCELLED";
+export type PaymentMethod = "UPI" | "BANK_TRANSFER" | "CASH" | "CARD" | "CHEQUE" | "GATEWAY" | "OTHER";
+
+export interface PaymentRecordItem {
+  id: string;
+  code: string;
+  workId?: string;
+  workCode?: string;
+  quotationId?: string;
+  quotationNumber?: string;
+  leadId?: string;
+  clientId: string;
+  clientName: string;
+  salesEmployeeId?: string;
+  executionEmployeeId?: string;
+  approvedTotalPaise: number;
+  paymentMilestone: string;
+  amountDuePaise: number;
+  dueDate?: string;
+  amountReceivedPaise: number;
+  paymentDate?: string;
+  paymentMethod: PaymentMethod;
+  referenceId?: string;
+  status: PaymentStatus;
+  verifiedByName?: string;
+  verifiedAt?: string;
+  notes?: string;
+  lastReminderSentAt?: string;
+  createdAt: string;
+}
+
+export interface PaymentSummary {
+  totalDuePaise: number;
+  totalReceivedPaise: number;
+  outstandingPaise: number;
+  overdueCount: number;
+  unpaidCount: number;
+  paidCount: number;
+}
+
+export interface ChatParticipantSummary {
+  userId: string;
+  uid: string;
+  name: string;
+  role: string;
+  employeeRole?: string;
+}
+
+export interface ChatConversationItem {
+  id: string;
+  roomKey: string;
+  type: "DIRECT" | "LEAD" | "WORK";
+  title: string;
+  leadId?: string;
+  leadCode?: string;
+  workId?: string;
+  workCode?: string;
+  participantSummary: ChatParticipantSummary[];
+  participantUids: string[];
+  myUid: string;
+  unreadCount: number;
+  lastMessageAt?: string;
+  lastMessagePreview?: string;
+}
+
+export interface ChatMessageItem {
+  id: string;
+  conversationId: string;
+  roomKey: string;
+  senderUserId: string;
+  senderUid: string;
+  senderName: string;
+  senderRole: string;
+  body: string;
+  readByUids: string[];
+  createdAt: string;
 }

@@ -2,31 +2,57 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ClipboardList, Search } from "lucide-react";
+import { AlertCircle, ClipboardList, RotateCcw, Search } from "lucide-react";
 import { EmployeePagination } from "@/components/employee/EmployeePagination";
 import { Card } from "@/components/master-admin/ui/Card";
 import { EmptyState } from "@/components/master-admin/ui/EmptyState";
 import { PriorityBadge } from "@/components/master-admin/ui/PriorityBadge";
 import { StatusBadge } from "@/components/master-admin/ui/StatusBadge";
+import { useAuth } from "@/lib/auth-context";
+import { ApiError } from "@/lib/http";
 import { getWorksPage } from "@/lib/api/works";
 import { formatDate } from "@/lib/format";
 import type { Priority, Work, WorkStatus } from "@/lib/types";
 
 const pageSize = 12;
-const workStatuses: WorkStatus[] = ["ASSIGNED", "IN_PROGRESS", "SUBMITTED", "CHANGES_REQUESTED", "APPROVED", "COMPLETED"];
+const workStatuses: WorkStatus[] = [
+  "ASSIGNED",
+  "IN_PROGRESS",
+  "SUBMITTED",
+  "CHANGES_REQUESTED",
+  "APPROVED",
+  "COMPLETED",
+];
 const priorities: Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 
+function formatTasksError(reason: unknown): string {
+  if (reason instanceof ApiError) {
+    if (reason.status === 401) {
+      return "Your session expired. Please sign in again to view your assigned work.";
+    }
+    if (reason.status === 403) {
+      return reason.message || "Your employee account is inactive or lacks access to assigned tasks.";
+    }
+    return reason.message || `Could not load assigned tasks (HTTP ${reason.status}).`;
+  }
+  return reason instanceof Error ? reason.message : "Could not load your tasks.";
+}
+
 export default function EmployeeTasksPage() {
+  const { user, loading: authLoading } = useAuth();
   const [works, setWorks] = useState<Work[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<WorkStatus | "All">("All");
   const [priority, setPriority] = useState<Priority | "All">("All");
+  const [refreshKey, setRefreshKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (authLoading || !user?.employeeId) return;
+
     let active = true;
     getWorksPage({ page, limit: pageSize, search: search.trim(), status, priority, sort: "deadline" })
       .then(({ works: result, meta }) => {
@@ -36,7 +62,9 @@ export default function EmployeeTasksPage() {
         setError("");
       })
       .catch((reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : "Could not load your tasks.");
+        if (!active) return;
+        setWorks([]);
+        setError(formatTasksError(reason));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -44,7 +72,7 @@ export default function EmployeeTasksPage() {
     return () => {
       active = false;
     };
-  }, [page, search, status, priority]);
+  }, [authLoading, user?.employeeId, page, search, status, priority, refreshKey]);
 
   function updateFilter(update: () => void) {
     setPage(1);
@@ -53,9 +81,35 @@ export default function EmployeeTasksPage() {
     update();
   }
 
+  function handleRetry() {
+    setLoading(true);
+    setError("");
+    setRefreshKey((n) => n + 1);
+  }
+
+  const hasActiveFilters = Boolean(search.trim() || status !== "All" || priority !== "All");
+
+  if (!authLoading && !user?.employeeId) {
+    return (
+      <div role="alert" className="rounded-card border border-warning/30 bg-warning-soft p-4 text-sm text-warning">
+        No active employee profile is linked to this login account. Contact your Master Admin.
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
-      <p className="text-sm text-muted">Work deliverables assigned to your account, ordered by deadline.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">Work deliverables assigned to your account, ordered by deadline.</p>
+        <button
+          type="button"
+          onClick={handleRetry}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 rounded-control border border-border bg-surface px-3 py-1.5 text-xs font-bold text-fg transition-colors hover:bg-surface-2 disabled:opacity-50"
+        >
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Refresh
+        </button>
+      </div>
 
       <Card padded={false} className="p-3 sm:p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
@@ -99,12 +153,6 @@ export default function EmployeeTasksPage() {
         </div>
       </Card>
 
-      {error && (
-        <p role="alert" className="rounded-card border border-danger/30 bg-danger-soft p-3 text-sm text-danger">
-          {error}
-        </p>
-      )}
-
       <Card padded={false} className="overflow-hidden">
         {loading ? (
           <div className="space-y-3 p-4">
@@ -112,12 +160,33 @@ export default function EmployeeTasksPage() {
               <div key={item} className="skeleton h-20" />
             ))}
           </div>
+        ) : error ? (
+          <div role="alert" className="flex flex-col items-start gap-3 p-5 sm:p-6">
+            <div className="flex items-start gap-2.5 text-danger">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+              <div>
+                <p className="text-sm font-bold">Could not load assigned work orders</p>
+                <p className="mt-1 text-xs opacity-90">{error}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleRetry}
+              className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3.5 py-2 text-xs font-bold text-accent-fg transition-colors hover:bg-accent-hover"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Retry
+            </button>
+          </div>
         ) : works.length === 0 ? (
           <div className="p-4 sm:p-6">
             <EmptyState
               icon={ClipboardList}
-              title={search || status !== "All" || priority !== "All" ? "No tasks match these filters" : "No tasks assigned yet"}
-              description={search || status !== "All" || priority !== "All" ? "Try broadening your search or resetting status filters." : "Assigned production deliverables will appear here."}
+              title={hasActiveFilters ? "No tasks match these filters" : "No tasks assigned yet"}
+              description={
+                hasActiveFilters
+                  ? "Try broadening your search or resetting status filters."
+                  : "Assigned production deliverables will appear here."
+              }
             />
           </div>
         ) : (
@@ -197,7 +266,7 @@ export default function EmployeeTasksPage() {
             </ul>
           </>
         )}
-        {!loading && totalPages > 1 && (
+        {!loading && !error && totalPages > 1 && (
           <EmployeePagination
             page={page}
             totalPages={totalPages}

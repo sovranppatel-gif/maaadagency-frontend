@@ -1,5 +1,6 @@
 import { http, toQueryString } from "../http";
 import type { CallResponse, HistoricalFollowUp } from "../types";
+import type { Quotation, QuotationDraftInput } from "./quotations";
 
 export type { CallResponse };
 
@@ -40,6 +41,8 @@ export interface LeadFollowUp {
   nextFollowUpAt?: string;
   interestLevel: FollowUpInterestLevel;
   quotationRequired: boolean;
+  quotationId?: string;
+  quotationNumber?: string;
   employeeRemarks: string;
   createdAt: string;
   employee?: { id: string; name: string; code?: string };
@@ -55,6 +58,8 @@ export interface FollowUpInput {
   nextFollowUpAt?: string;
   interestLevel: FollowUpInterestLevel;
   quotationRequired: boolean;
+  quotationId?: string;
+  quotationNumber?: string;
   employeeRemarks: string;
 }
 
@@ -111,6 +116,28 @@ export async function createLeadFollowUp(
   return http.post<LeadFollowUp>(`/leads/${encodeURIComponent(leadId)}/follow-ups`, data, {
     headers: { "Idempotency-Key": idempotencyKey },
   });
+}
+
+export interface FollowUpWithQuotationInput {
+  existingFollowUpId?: string;
+  followUp: FollowUpInput;
+  quotation: QuotationDraftInput & {
+    draftId?: string;
+    submitForApproval?: boolean;
+    assignedSalesEmployeeId?: string;
+  };
+}
+
+export async function createLeadFollowUpWithQuotation(
+  leadId: string,
+  data: FollowUpWithQuotationInput,
+  idempotencyKey: string
+): Promise<{ followUp: LeadFollowUp; quotation: Quotation }> {
+  return http.post<{ followUp: LeadFollowUp; quotation: Quotation }>(
+    `/leads/${encodeURIComponent(leadId)}/follow-ups-with-quotation`,
+    data,
+    { headers: { "Idempotency-Key": idempotencyKey } }
+  );
 }
 
 export async function closeLeadFollowUps(leadId: string): Promise<{ closed: boolean }> {

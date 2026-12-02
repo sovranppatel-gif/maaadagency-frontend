@@ -39,6 +39,31 @@ export interface OneTimeEmployeeLink {
   warning: string;
 }
 
+export function sortEmployeesForAssignment(employees: Employee[]): Employee[] {
+  const rank = (status?: EmployeeLoginStatus) => {
+    if (status === "ACTIVE") return 0;
+    if (status === "INVITATION_PENDING") return 1;
+    if (status === "DISABLED") return 2;
+    if (status === "NO_LOGIN") return 3;
+    return 1;
+  };
+  return [...employees].sort((a, b) => rank(a.loginStatus) - rank(b.loginStatus) || a.name.localeCompare(b.name));
+}
+
+export function formatEmployeeOptionLabel(emp: Employee): string {
+  const prefix = emp.code ? `${emp.code} · ` : "";
+  const rolePart = emp.role ? ` — ${emp.role}` : "";
+  const loginHint =
+    emp.loginStatus === "NO_LOGIN"
+      ? " (No portal login)"
+      : emp.loginStatus === "DISABLED"
+        ? " (Login disabled)"
+        : emp.loginStatus === "INVITATION_PENDING"
+          ? " (Setup pending)"
+          : "";
+  return `${prefix}${emp.name}${rolePart}${loginHint}`;
+}
+
 export async function getEmployees(): Promise<Employee[]> {
   return http.get<Employee[]>("/employees?limit=100");
 }

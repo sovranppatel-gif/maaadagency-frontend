@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Bell, MessageCircle, ClipboardList, Settings2, CheckCheck } from "lucide-react";
 import { Card } from "@/components/master-admin/ui/Card";
 import { EmptyState } from "@/components/master-admin/ui/EmptyState";
+import { PushNotificationCard } from "@/components/notifications/PushNotificationCard";
 import { useToast } from "@/components/master-admin/ui/ToastProvider";
 import { getNotifications, markAllRead, markRead } from "@/lib/api/notifications";
 import { formatDateTime } from "@/lib/format";
@@ -58,6 +59,7 @@ export default function NotificationsPage() {
 
   return (
     <div className="space-y-6">
+      <PushNotificationCard />
       <Card padded={false} className="p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-1.5">

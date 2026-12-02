@@ -3,17 +3,17 @@ import type { VisitStatus } from "@/lib/types";
 import { visitStatusLabel } from "@/lib/api/visits";
 
 const styles: Record<VisitStatus, string> = {
-  SCHEDULED: "bg-blue-50 text-blue-700 ring-blue-600/20",
-  RESCHEDULED: "bg-amber-50 text-amber-800 ring-amber-600/20",
-  COMPLETED: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-  CANCELLED: "bg-neutral-100 text-neutral-600 ring-neutral-500/20",
+  SCHEDULED: "bg-info-soft text-info ring-info/25",
+  RESCHEDULED: "bg-warning-soft text-warning ring-warning/25",
+  COMPLETED: "bg-success-soft text-success ring-success/25",
+  CANCELLED: "bg-surface-2 text-muted ring-border",
 };
 
 const dots: Record<VisitStatus, string> = {
-  SCHEDULED: "bg-blue-600",
-  RESCHEDULED: "bg-amber-500",
-  COMPLETED: "bg-emerald-600",
-  CANCELLED: "bg-neutral-500",
+  SCHEDULED: "bg-info",
+  RESCHEDULED: "bg-warning",
+  COMPLETED: "bg-success",
+  CANCELLED: "bg-muted",
 };
 
 export function VisitStatusBadge({ status, className }: { status: VisitStatus; className?: string }) {
@@ -21,11 +21,11 @@ export function VisitStatusBadge({ status, className }: { status: VisitStatus; c
     <span
       className={cn(
         "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ring-1 ring-inset",
-        styles[status] ?? "bg-neutral-100 text-neutral-600 ring-neutral-500/20",
+        styles[status] ?? "bg-surface-2 text-muted ring-border",
         className
       )}
     >
-      <span className={cn("h-1.5 w-1.5 rounded-full", dots[status] ?? "bg-neutral-400")} />
+      <span className={cn("h-1.5 w-1.5 rounded-full", dots[status] ?? "bg-muted")} aria-hidden />
       {visitStatusLabel(status)}
     </span>
   );

@@ -73,7 +73,7 @@ export interface LeadInput {
 
 export async function getLeads(filters: LeadFilters = {}): Promise<Lead[]> {
   const qs = toQueryString({ ...filters, limit: 100 });
-  return http.get<Lead[]>(`/leads${qs}`);
+  return http.get<Lead[]>(`/leads${qs}`, { cache: "no-store" });
 }
 
 export async function getLeadsPage(filters: LeadPageFilters = {}): Promise<{ leads: Lead[]; meta: LeadPageMeta }> {
@@ -90,7 +90,7 @@ export async function getLeadStats(): Promise<LeadStats> {
 
 export async function getLead(id: string): Promise<Lead | undefined> {
   try {
-    return await http.get<Lead>(`/leads/${id}`);
+    return await http.get<Lead>(`/leads/${encodeURIComponent(id)}`, { cache: "no-store" });
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) return undefined;
     throw err;
@@ -106,13 +106,8 @@ export async function assignLead(id: string, employeeId: string, reason?: string
   }
 }
 
-export async function updateLeadStatus(id: string, status: LeadStatus): Promise<Lead | undefined> {
-  try {
-    return await http.patch<Lead>(`/leads/${id}/status`, { status });
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 404) return undefined;
-    throw err;
-  }
+export async function updateLeadStatus(id: string, status: LeadStatus): Promise<Lead> {
+  return http.patch<Lead>(`/leads/${encodeURIComponent(id)}/status`, { status });
 }
 
 export async function updateLeadQuality(id: string, quality: LeadQuality, reason?: string): Promise<Lead> {
@@ -139,8 +134,48 @@ export async function createLeadWithMeta(
   return { lead: response.data, warnings: response.meta?.warnings ?? [] };
 }
 
-export async function updateLead(id: string, data: Partial<LeadInput>): Promise<Lead> {
-  return http.patch<Lead>(`/leads/${id}`, data);
+export interface EmployeeLeadUpdateInput {
+  contactPersonName?: string;
+  alternatePhone?: string;
+  company?: string;
+  email?: string;
+  service?: string;
+  requirement?: string;
+  description?: string;
+  quantitySizeDimensions?: string;
+  locationAddress?: string;
+  preferredContactTime?: string;
+  notes?: string;
+}
+
+export async function updateLead(id: string, data: Partial<LeadInput> | EmployeeLeadUpdateInput): Promise<Lead> {
+  return http.patch<Lead>(`/leads/${encodeURIComponent(id)}`, data);
+}
+
+export type DealClosureReasonCategory =
+  | "Price too high"
+  | "Competitor selected"
+  | "Budget unavailable"
+  | "Requirement cancelled"
+  | "Not interested"
+  | "Other";
+
+export async function requestLeadDealClosure(
+  id: string,
+  input: { quotationId?: string; reasonCategory: DealClosureReasonCategory; reason: string }
+): Promise<Lead> {
+  return http.post<Lead>(`/leads/${encodeURIComponent(id)}/deal-closure/request`, input);
+}
+
+export async function reviewLeadDealClosure(
+  id: string,
+  input: { action: "APPROVE" | "REJECT"; note?: string }
+): Promise<Lead> {
+  return http.post<Lead>(`/leads/${encodeURIComponent(id)}/deal-closure/review`, input);
+}
+
+export async function reopenLeadDeal(id: string, note?: string): Promise<Lead> {
+  return http.post<Lead>(`/leads/${encodeURIComponent(id)}/deal-closure/reopen`, { note: note ?? "" });
 }
 
 export async function deleteLead(id: string): Promise<boolean> {

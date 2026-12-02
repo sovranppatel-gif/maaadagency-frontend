@@ -5,6 +5,7 @@ import { Check, Loader2 } from "lucide-react";
 import { Modal } from "./ui/Modal";
 import { Avatar } from "./ui/Avatar";
 import { StatusBadge } from "./ui/StatusBadge";
+import { sortEmployeesForAssignment } from "@/lib/api/employees";
 import { useDirectory } from "@/lib/directory";
 import { cn } from "@/lib/utils";
 
@@ -53,7 +54,7 @@ export function AssignmentModal({
       ) : (
         <>
           <div className="flex max-h-[50vh] flex-col gap-2 overflow-y-auto pr-1">
-            {employees.map((emp) => (
+            {sortEmployeesForAssignment(employees.filter((emp) => emp.isActive !== false)).map((emp) => (
               <button
                 key={emp.id}
                 type="button"
@@ -65,8 +66,15 @@ export function AssignmentModal({
               >
                 <Avatar name={emp.name} color={emp.avatarColor} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-neutral-800">{emp.name}</p>
-                  <p className="truncate text-xs text-neutral-500">{emp.role}</p>
+                  <p className="truncate text-sm font-bold text-neutral-800">
+                    {emp.code ? `${emp.code} · ` : ""}{emp.name}
+                  </p>
+                  <p className="truncate text-xs text-neutral-500">
+                    {emp.role}
+                    {emp.loginStatus && emp.loginStatus !== "ACTIVE"
+                      ? ` · ${emp.loginStatus === "NO_LOGIN" ? "No portal login" : emp.loginStatus === "DISABLED" ? "Login disabled" : "Setup pending"}`
+                      : " · Login active"}
+                  </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <StatusBadge status={emp.availability} />

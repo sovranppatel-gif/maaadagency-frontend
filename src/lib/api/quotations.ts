@@ -33,6 +33,51 @@ export type CustomerDecisionEvidenceType =
   | "PHONE_CALL"
   | "OTHER";
 
+export type AdvancePaymentType = "NONE" | "PERCENTAGE" | "FIXED_INR";
+export type CustomerDecisionVerificationStatus = "NONE" | "PENDING_VERIFICATION" | "VERIFIED";
+
+export const QUOTATION_REJECTION_CATEGORIES = [
+  "Price too high",
+  "Competitor selected",
+  "Budget unavailable",
+  "Requirement cancelled",
+  "Not interested",
+  "Other",
+] as const;
+
+export const QUOTATION_SERVICE_GROUPS: Array<{ group: string; items: string[] }> = [
+  {
+    group: "Media & Offline Advertising",
+    items: [
+      "Print Media",
+      "Electronic Media",
+      "Radio Ads",
+      "Outdoor Advertising",
+      "Promotional Vans",
+      "Digital Wall Painting",
+      "LED Screens",
+    ],
+  },
+  {
+    group: "Print, Events & Gifting",
+    items: ["Flex & Offset Printing", "Event Management", "Corporate Gifting"],
+  },
+  {
+    group: "Digital Marketing",
+    items: ["Digital Marketing"],
+  },
+  {
+    group: "Web, Mobile & Custom Software",
+    items: ["Website", "Web Application", "Mobile Application", "UI/UX Design", "Custom Software"],
+  },
+];
+
+export interface QuotationChangeRequestDetails {
+  requestedAmountPaise?: number;
+  requestedChanges?: string;
+  followUpDate?: string;
+}
+
 export interface CustomerDecisionRecord {
   outcome: "ACCEPTED" | "REJECTED" | "CHANGES_REQUESTED";
   evidenceType?: CustomerDecisionEvidenceType;
@@ -85,6 +130,15 @@ export interface QuotationVersion {
   version: number;
   status: QuotationStatus;
   approvalStatus: QuotationApprovalStatus;
+  title?: string;
+  preparedByName?: string;
+  scopeOfWork?: string;
+  deliverables?: string;
+  estimatedTimeline?: string;
+  exclusions?: string;
+  advancePaymentType?: AdvancePaymentType;
+  advancePaymentValue?: number;
+  paymentMilestones?: string;
   lineItems: QuotationLineItem[];
   totals: QuotationTotals;
   clientDetails: { name: string; company?: string; phone?: string; email?: string };
@@ -99,9 +153,14 @@ export interface QuotationVersion {
   sentAt?: string;
   sentByName?: string;
   sentMethod?: "EMAIL" | "WHATSAPP" | "IN_PERSON" | "OTHER";
+  sentReference?: string;
+  sentNote?: string;
+  sentVersion?: number;
   rejectionType?: "APPROVAL" | "CUSTOMER";
+  rejectionCategory?: string;
   rejectionReason?: string;
   customerDecisionStatus?: CustomerDecisionStatus;
+  customerDecisionVerificationStatus?: CustomerDecisionVerificationStatus;
   customerDecision?: CustomerDecisionRecord;
   convertedWorkId?: string;
   convertedWorkCode?: string;
@@ -113,6 +172,7 @@ export interface Quotation extends QuotationVersion {
   id: string;
   quotationNumber: string;
   leadId?: string;
+  followUpId?: string;
   clientId: string;
   createdBy: string;
   createdByEmployeeId?: string;
@@ -129,6 +189,10 @@ export interface Quotation extends QuotationVersion {
   revisionRequestedAt?: string;
   rejectionReason?: string;
   rejectionType?: "APPROVAL" | "CUSTOMER";
+  changeRequestDetails?: QuotationChangeRequestDetails;
+  customerDecisionVerifiedAt?: string;
+  customerDecisionVerifiedByName?: string;
+  customerDecisionVerificationNote?: string;
   customerDecisionHistory?: CustomerDecisionRecord[];
   convertedByName?: string;
   versions: QuotationVersion[];
@@ -138,6 +202,15 @@ export interface Quotation extends QuotationVersion {
 }
 
 export interface QuotationDraftInput {
+  title?: string;
+  scopeOfWork?: string;
+  deliverables?: string;
+  estimatedTimeline?: string;
+  exclusions?: string;
+  advancePaymentType?: AdvancePaymentType;
+  advancePaymentValue?: number;
+  paymentMilestones?: string;
+  followUpId?: string;
   lineItems: QuotationLineItemInput[];
   validFrom: string;
   validUntil: string;
@@ -226,12 +299,19 @@ export async function requestQuotationRevision(id: string, reason: string, key: 
   return http.post(`/quotations/${encodeURIComponent(id)}/request-revision`, { reason }, actionOptions(key));
 }
 
+export interface RecordSentInput {
+  sentMethod: NonNullable<Quotation["sentMethod"]>;
+  sentReference?: string;
+  sentNote?: string;
+}
+
 export async function recordQuotationSent(
   id: string,
-  sentMethod: NonNullable<Quotation["sentMethod"]>,
+  input: NonNullable<Quotation["sentMethod"]> | RecordSentInput,
   key: string
 ): Promise<Quotation> {
-  return http.post(`/quotations/${encodeURIComponent(id)}/sent`, { sentMethod }, actionOptions(key));
+  const payload = typeof input === "string" ? { sentMethod: input } : input;
+  return http.post(`/quotations/${encodeURIComponent(id)}/sent`, payload, actionOptions(key));
 }
 
 export interface CustomerDecisionInput {
@@ -239,6 +319,48 @@ export interface CustomerDecisionInput {
   evidenceType?: CustomerDecisionEvidenceType;
   evidenceReference?: string;
   note?: string;
+  requestedAmountPaise?: number;
+  requestedChanges?: string;
+  followUpDate?: string;
+  rejectionCategory?: string;
+}
+
+export async function verifyCustomerDecision(
+  id: string,
+  input: { note?: string; evidenceReference?: string },
+  key: string
+): Promise<Quotation> {
+  return http.post(`/quotations/${encodeURIComponent(id)}/verify-customer-decision`, input, actionOptions(key));
+}
+
+export interface GroupedCatalogService {
+  group: string;
+  items: QuotationCatalogService[];
+}
+
+export function groupQuotationCatalog(dbServices: QuotationCatalogService[]): {
+  grouped: GroupedCatalogService[];
+  flat: QuotationCatalogService[];
+} {
+  const byLowerName = new Map<string, QuotationCatalogService>();
+  for (const svc of dbServices) {
+    byLowerName.set(svc.name.trim().toLowerCase(), svc);
+  }
+  const seen = new Set<string>();
+  const grouped: GroupedCatalogService[] = QUOTATION_SERVICE_GROUPS.map((grp) => ({
+    group: grp.group,
+    items: grp.items.map((name) => {
+      const existing = byLowerName.get(name.toLowerCase());
+      seen.add(name.toLowerCase());
+      return existing ?? { id: "", name };
+    }),
+  }));
+  const extra = dbServices.filter((svc) => !seen.has(svc.name.trim().toLowerCase()));
+  if (extra.length > 0) {
+    grouped.push({ group: "Other Agency Services", items: extra });
+  }
+  const flat = grouped.flatMap((g) => g.items);
+  return { grouped, flat };
 }
 
 export interface ConvertToWorkInput {

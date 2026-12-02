@@ -2,41 +2,82 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, FilePlus2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FilePlus2, FileText, Loader2, RotateCcw, Send, ShieldCheck, XCircle } from "lucide-react";
 import { Card } from "@/components/master-admin/ui/Card";
-import { formatPaise, formatQuotationDate, getQuotationsPage, type CustomerDecisionStatus, type Quotation } from "@/lib/api/quotations";
+import {
+  reopenLeadDeal,
+  requestLeadDealClosure,
+  reviewLeadDealClosure,
+  type DealClosureReasonCategory,
+} from "@/lib/api/leads";
+import {
+  formatPaise,
+  formatQuotationDate,
+  getQuotationsPage,
+  QUOTATION_REJECTION_CATEGORIES,
+  type CustomerDecisionStatus,
+  type Quotation,
+} from "@/lib/api/quotations";
+import { formatDateTime } from "@/lib/format";
+import type { Lead } from "@/lib/types";
 
-function decisionBadge(status?: CustomerDecisionStatus) {
+function customerDecisionTone(status?: CustomerDecisionStatus) {
   const effective = status ?? "NOT_SENT";
-  if (effective === "ACCEPTED") return { label: "Customer Accepted", cls: "bg-success-soft text-success" };
-  if (effective === "REJECTED") return { label: "Customer Rejected", cls: "bg-danger-soft text-danger" };
-  if (effective === "CHANGES_REQUESTED") return { label: "Changes Requested", cls: "bg-warning-soft text-warning" };
-  if (effective === "SENT") return { label: "Awaiting Customer", cls: "bg-info-soft text-info" };
-  return { label: "Not Sent", cls: "bg-surface-2 text-muted" };
+  if (effective === "ACCEPTED") return "bg-success-soft text-success";
+  if (effective === "REJECTED") return "bg-danger-soft text-danger";
+  if (effective === "CHANGES_REQUESTED") return "bg-warning-soft text-warning";
+  if (effective === "SENT") return "bg-info-soft text-info";
+  return "bg-surface-2 text-muted";
+}
+
+function statusTone(status: Quotation["status"]) {
+  if (status === "APPROVED" || status === "ACCEPTED") return "bg-success-soft text-success";
+  if (status === "PENDING_APPROVAL" || status === "REVISION_REQUESTED") return "bg-warning-soft text-warning";
+  if (status === "REJECTED" || status === "EXPIRED") return "bg-danger-soft text-danger";
+  if (status === "SENT") return "bg-info-soft text-info";
+  return "bg-surface-2 text-muted";
 }
 
 export function LeadQuotationPanel({
   leadId,
   audience,
+  lead,
+  refreshSignal = 0,
+  onQuotationsChange,
+  onLeadUpdated,
 }: {
   leadId: string;
   audience: "admin" | "employee";
+  lead?: Lead;
+  refreshSignal?: number;
+  onQuotationsChange?: (rows: Quotation[]) => void;
+  onLeadUpdated?: (updatedLead?: Lead) => void;
 }) {
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const root = audience === "admin" ? "/master-admin" : "/employee";
+  const [closureOpen, setClosureOpen] = useState(false);
+  const [closureCategory, setClosureCategory] = useState<DealClosureReasonCategory>("Price too high");
+  const [closureReason, setClosureReason] = useState("");
+  const [closureQuoteId, setClosureQuoteId] = useState("");
+  const [reviewNote, setReviewNote] = useState("");
+  const [closureWorking, setClosureWorking] = useState(false);
+  const [closureMsg, setClosureMsg] = useState("");
+
+  const isAdmin = audience === "admin";
+  const basePath = isAdmin ? "/master-admin/quotations" : "/employee/quotations";
 
   useEffect(() => {
     let active = true;
-    getQuotationsPage({ leadId, page: 1, limit: 10 })
-      .then(({ quotations: result }) => {
+    getQuotationsPage({ leadId, page: 1, limit: 20 })
+      .then((result) => {
         if (!active) return;
-        setQuotations(result);
+        setQuotations(result.quotations);
+        onQuotationsChange?.(result.quotations);
         setError("");
       })
       .catch((reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : "Could not load linked quotations.");
+        if (active) setError(reason instanceof Error ? reason.message : "Could not load quotations.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -44,51 +85,378 @@ export function LeadQuotationPanel({
     return () => {
       active = false;
     };
-  }, [leadId]);
+  }, [leadId, refreshSignal, onQuotationsChange]);
+
+  const hasCustomerRejection = quotations.some(
+    (q) => q.status === "REJECTED" && q.customerDecisionStatus === "REJECTED"
+  );
+  const effectiveDealStatus = lead?.dealStatus ?? "OPEN";
+  const isClosedLost = effectiveDealStatus === "CLOSED_LOST";
+
+  async function handleRequestClosure() {
+    if (!lead || !closureReason.trim()) {
+      setError("Provide details explaining why the deal should be closed.");
+      return;
+    }
+    setClosureWorking(true);
+    setError("");
+    setClosureMsg("");
+    try {
+      const updated = await requestLeadDealClosure(lead.id, {
+        quotationId: closureQuoteId || undefined,
+        reasonCategory: closureCategory,
+        reason: closureReason.trim(),
+      });
+      setClosureOpen(false);
+      setClosureReason("");
+      setClosureMsg("Deal closure request sent to Master Admin.");
+      onLeadUpdated?.(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not submit deal closure request.");
+    } finally {
+      setClosureWorking(false);
+    }
+  }
+
+  async function handleReviewClosure(action: "APPROVE" | "REJECT") {
+    if (!lead) return;
+    setClosureWorking(true);
+    setError("");
+    setClosureMsg("");
+    try {
+      const updated = await reviewLeadDealClosure(lead.id, { action, note: reviewNote.trim() });
+      setReviewNote("");
+      setClosureMsg(
+        action === "APPROVE"
+          ? "Deal marked Closed Lost cleanly."
+          : "Closure rejected — employee notified to resume follow-up."
+      );
+      onLeadUpdated?.(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not review deal closure request.");
+    } finally {
+      setClosureWorking(false);
+    }
+  }
+
+  async function handleReopenDeal() {
+    if (!lead) return;
+    setClosureWorking(true);
+    setError("");
+    setClosureMsg("");
+    try {
+      const updated = await reopenLeadDeal(lead.id);
+      setClosureMsg("Deal reopened cleanly for active follow-ups and quotations.");
+      onLeadUpdated?.(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reopen closed deal.");
+    } finally {
+      setClosureWorking(false);
+    }
+  }
 
   return (
-    <Card padded={false} className="space-y-3 p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-extrabold text-fg">Linked quotations &amp; customer acceptance</h2>
-          <p className="mt-1 text-xs text-muted">Internal approval, customer decision, and Work Order conversion are tracked independently.</p>
+    <Card padding="none">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-control bg-surface-2 text-fg">
+            <FileText className="h-4 w-4" aria-hidden />
+          </span>
+          <div>
+            <h3 className="text-sm font-extrabold text-fg">Quotations</h3>
+            <p className="text-xs text-muted">
+              Track internal approvals, customer sending logs, customer responses, and work conversion.
+            </p>
+          </div>
         </div>
-        <Link href={`${root}/quotations/new?leadId=${encodeURIComponent(leadId)}`} className="inline-flex items-center gap-1.5 rounded-control border border-border bg-surface px-3 py-2 text-xs font-bold text-fg transition-colors hover:bg-surface-2">
-          <FilePlus2 className="h-3.5 w-3.5" aria-hidden /> New quote
-        </Link>
+        {!isClosedLost && (
+          <Link
+            href={`${basePath}/new?leadId=${encodeURIComponent(leadId)}`}
+            className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3 py-2 text-xs font-bold text-accent-fg transition-colors hover:bg-accent-hover"
+          >
+            <FilePlus2 className="h-3.5 w-3.5" aria-hidden /> New quote
+          </Link>
+        )}
       </div>
 
-      {error && <p role="status" className="rounded-control bg-warning-soft p-3 text-xs text-warning">{error}</p>}
-      {loading ? <p className="py-3 text-sm text-muted">Loading quotations…</p> : quotations.length === 0 ? (
-        <p className="rounded-control border border-border bg-surface-2/60 px-4 py-5 text-sm text-muted">No quotations linked to this lead.</p>
-      ) : (
-        <ul className="divide-y divide-border">
-          {quotations.map((quote) => {
-            const cust = decisionBadge(quote.customerDecisionStatus);
-            return (
-              <li key={quote.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <Link href={`${root}/quotations/${quote.id}`} className="font-semibold text-fg hover:text-accent">
-                    {quote.quotationNumber} · v{quote.version} · {quote.status.replaceAll("_", " ")}
-                  </Link>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${cust.cls}`}>
-                      {cust.label}
-                    </span>
-                    {quote.convertedWorkCode && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[10px] font-bold text-success">
-                        <CheckCircle2 className="h-3 w-3" aria-hidden /> {quote.convertedWorkCode}
+      <div className="space-y-4 p-4 sm:p-5">
+        {error && (
+          <p role="alert" className="rounded-control border border-danger/30 bg-danger-soft p-3 text-xs font-semibold text-danger">
+            {error}
+          </p>
+        )}
+        {closureMsg && (
+          <p role="status" className="rounded-control border border-success/30 bg-success-soft p-3 text-xs font-semibold text-success">
+            {closureMsg}
+          </p>
+        )}
+
+        {/* Deal Closure Status Banners */}
+        {lead && isClosedLost && (
+          <div className="rounded-card border border-danger/30 bg-danger-soft p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1 text-danger">
+                <p className="inline-flex items-center gap-1.5 text-sm font-bold">
+                  <XCircle className="h-4 w-4 shrink-0" aria-hidden />
+                  Deal Closed Lost
+                </p>
+                {lead.dealClosureRequest?.reasonCategory && (
+                  <p className="text-xs">
+                    Reason: <strong>{lead.dealClosureRequest.reasonCategory}</strong> — {lead.dealClosureRequest.reason}
+                  </p>
+                )}
+                {lead.dealClosureRequest?.reviewedByName && (
+                  <p className="text-[11px] opacity-90">
+                    Approved by {lead.dealClosureRequest.reviewedByName}
+                    {lead.dealClosureRequest.reviewedAt ? ` on ${formatDateTime(lead.dealClosureRequest.reviewedAt)}` : ""}
+                  </p>
+                )}
+              </div>
+              {isAdmin && (
+                <button
+                  type="button"
+                  disabled={closureWorking}
+                  onClick={() => void handleReopenDeal()}
+                  className="inline-flex items-center gap-1.5 rounded-control border border-danger/30 bg-surface px-3 py-1.5 text-xs font-bold text-fg transition-colors hover:bg-surface-2 disabled:opacity-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                  Reopen Deal
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {lead && effectiveDealStatus === "CLOSURE_REQUESTED" && (
+          <div className="rounded-card border border-warning/30 bg-warning-soft p-4 space-y-3">
+            <div className="text-warning">
+              <p className="inline-flex items-center gap-1.5 text-sm font-bold">
+                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+                Deal Closure Requested ({lead.dealClosureRequest?.reasonCategory || "Closure Review"})
+              </p>
+              <p className="mt-1 text-xs">
+                Requested by {lead.dealClosureRequest?.requestedByName || "Sales Employee"}
+                {lead.dealClosureRequest?.quotationNumber ? ` · Quote ${lead.dealClosureRequest.quotationNumber}` : ""}:{" "}
+                {lead.dealClosureRequest?.reason}
+              </p>
+            </div>
+            {isAdmin && (
+              <div className="space-y-2 border-t border-warning/20 pt-3">
+                <input
+                  type="text"
+                  value={reviewNote}
+                  onChange={(e) => setReviewNote(e.target.value)}
+                  placeholder="Optional admin remark (shown to employee)…"
+                  className="w-full rounded-control border border-border bg-surface px-3 py-2 text-xs text-fg outline-none focus:border-accent"
+                />
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={closureWorking}
+                    onClick={() => void handleReviewClosure("APPROVE")}
+                    className="rounded-control bg-danger px-3 py-1.5 text-xs font-bold text-accent-fg hover:opacity-90 disabled:opacity-50"
+                  >
+                    Approve Deal Closure (Closed Lost)
+                  </button>
+                  <button
+                    type="button"
+                    disabled={closureWorking}
+                    onClick={() => void handleReviewClosure("REJECT")}
+                    className="rounded-control border border-border bg-surface px-3 py-1.5 text-xs font-bold text-fg hover:bg-surface-2 disabled:opacity-50"
+                  >
+                    Reject Closure &amp; Request Follow-up
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Quotations List */}
+        {loading ? (
+          <div className="h-16 animate-pulse rounded-control bg-surface-2" />
+        ) : quotations.length === 0 ? (
+          <p className="text-sm text-muted">
+            No quotations linked to this lead yet. Check &ldquo;Customer requested a quotation&rdquo; in a follow-up above or click New quote.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {quotations.map((quote) => {
+              const effectiveDecision: CustomerDecisionStatus = quote.customerDecisionStatus ?? "NOT_SENT";
+              const pendingAdminVerification =
+                quote.status === "ACCEPTED" && quote.customerDecisionVerificationStatus === "PENDING_VERIFICATION";
+
+              return (
+                <div
+                  key={quote.id}
+                  className="rounded-card border border-border bg-surface-2/40 p-3.5 transition-colors hover:border-border-strong"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href={`${basePath}/${quote.id}`}
+                          className="font-num text-sm font-extrabold text-fg hover:text-accent"
+                        >
+                          {quote.quotationNumber}
+                        </Link>
+                        <span className="rounded-full bg-surface px-2 py-0.5 font-num text-[10px] font-bold text-muted">
+                          v{quote.version}
+                        </span>
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${statusTone(quote.status)}`}>
+                          {quote.status.replaceAll("_", " ")}
+                        </span>
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${customerDecisionTone(effectiveDecision)}`}>
+                          Customer: {effectiveDecision.replaceAll("_", " ")}
+                        </span>
+                        {pendingAdminVerification && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-[10px] font-bold text-warning">
+                            <ShieldCheck className="h-3 w-3" aria-hidden />
+                            Pending Admin Verification
+                          </span>
+                        )}
+                      </div>
+
+                      {quote.title && (
+                        <p className="text-sm font-semibold text-fg">{quote.title}</p>
+                      )}
+
+                      <p className="text-xs text-muted">
+                        Valid until {formatQuotationDate(quote.validUntil)}
+                        {quote.sentAt ? ` · Sent via ${quote.sentMethod?.replaceAll("_", " ")} on ${formatDateTime(quote.sentAt)}` : ""}
+                        {quote.convertedWorkCode ? ` · Work ${quote.convertedWorkCode}` : ""}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-2">
+                      <span className="font-num text-sm font-extrabold text-fg">
+                        {formatPaise(quote.totals.grandTotalPaise)}
                       </span>
-                    )}
-                    <span className="text-muted">Valid until {formatQuotationDate(quote.validUntil)}</span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {!isAdmin && quote.status === "APPROVED" && (
+                          <Link
+                            href={`${basePath}/${quote.id}`}
+                            className="inline-flex items-center gap-1 rounded-control bg-accent px-2.5 py-1 text-[11px] font-bold text-accent-fg hover:bg-accent-hover"
+                          >
+                            <Send className="h-3 w-3" aria-hidden /> Ready to Send
+                          </Link>
+                        )}
+                        {isAdmin && pendingAdminVerification && (
+                          <Link
+                            href={`${basePath}/${quote.id}`}
+                            className="inline-flex items-center gap-1 rounded-control bg-accent px-2.5 py-1 text-[11px] font-bold text-accent-fg hover:bg-accent-hover"
+                          >
+                            <CheckCircle2 className="h-3 w-3" aria-hidden /> Verify &amp; Convert
+                          </Link>
+                        )}
+                        <Link
+                          href={`${basePath}/${quote.id}`}
+                          className="rounded-control border border-border bg-surface px-2.5 py-1 text-[11px] font-bold text-fg transition-colors hover:bg-surface-2"
+                        >
+                          Open Quote →
+                        </Link>
+                      </div>
+                    </div>
                   </div>
                 </div>
-                <span className="font-num text-sm font-bold text-fg tabular-nums">{formatPaise(quote.totals.grandTotalPaise)}</span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+              );
+            })}
+          </div>
+        )}
+
+        {/* Employee / Admin Request Deal Closure Drawer */}
+        {lead && effectiveDealStatus === "OPEN" && !isClosedLost && (
+          <div className="border-t border-border pt-3">
+            {!closureOpen ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted">
+                  {hasCustomerRejection
+                    ? "Customer rejected a quotation. Create a revised quotation or request deal closure."
+                    : "Need to close this lead without conversion?"}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rejectedQuote = quotations.find((q) => q.status === "REJECTED");
+                    setClosureQuoteId(rejectedQuote?.id ?? "");
+                    setClosureOpen(true);
+                  }}
+                  className="rounded-control border border-border bg-surface px-3 py-1.5 text-xs font-bold text-danger transition-colors hover:bg-danger-soft"
+                >
+                  Request Deal Closure
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3 rounded-card border border-danger/30 bg-danger-soft/30 p-3.5">
+                <p className="text-xs font-bold text-fg">Request Deal Closure (Master Admin approval required)</p>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <label className="text-xs font-semibold text-muted">
+                    Rejection / closure reason
+                    <select
+                      value={closureCategory}
+                      onChange={(e) => setClosureCategory(e.target.value as DealClosureReasonCategory)}
+                      className="mt-1 w-full rounded-control border border-border bg-surface px-3 py-2 text-xs text-fg outline-none focus:border-accent"
+                    >
+                      {QUOTATION_REJECTION_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {quotations.length > 0 && (
+                    <label className="text-xs font-semibold text-muted">
+                      Related quotation
+                      <select
+                        value={closureQuoteId}
+                        onChange={(e) => setClosureQuoteId(e.target.value)}
+                        className="mt-1 w-full rounded-control border border-border bg-surface px-3 py-2 text-xs text-fg outline-none focus:border-accent"
+                      >
+                        <option value="">None / general lead closure</option>
+                        {quotations.map((q) => (
+                          <option key={q.id} value={q.id}>
+                            {q.quotationNumber} v{q.version} ({q.status.replaceAll("_", " ")})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+                <label className="block text-xs font-semibold text-muted">
+                  Closure remarks for Master Admin *
+                  <textarea
+                    rows={2}
+                    maxLength={2000}
+                    value={closureReason}
+                    onChange={(e) => setClosureReason(e.target.value)}
+                    placeholder="Summarize final customer conversation or reason for closing this lead..."
+                    className="mt-1 w-full rounded-control border border-border bg-surface px-3 py-2 text-xs text-fg outline-none focus:border-accent"
+                  />
+                </label>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={closureWorking}
+                    onClick={() => setClosureOpen(false)}
+                    className="rounded-control border border-border bg-surface px-3 py-1.5 text-xs font-bold text-fg hover:bg-surface-2"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={closureWorking}
+                    onClick={() => void handleRequestClosure()}
+                    className="inline-flex items-center gap-1.5 rounded-control bg-danger px-3 py-1.5 text-xs font-bold text-accent-fg hover:opacity-90 disabled:opacity-50"
+                  >
+                    {closureWorking && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+                    Submit Closure Request
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </Card>
   );
 }

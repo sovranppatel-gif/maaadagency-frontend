@@ -2,18 +2,20 @@
 
 import { FormEvent, use, useEffect, useState } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { AlertTriangle, ArrowLeft, CalendarDays, FileText, Loader2, Play, Save, Send } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowLeft, CalendarDays, FileText, Loader2, Mail, Play, RotateCcw, Save, Send } from "lucide-react";
 import { getWork, submitWork, updateWorkProgress } from "@/lib/api/works";
+import { listEmailJobs, notifyWorkCustomer } from "@/lib/api/communications";
+import { listPayments } from "@/lib/api/payments";
 import { PriorityBadge } from "@/components/master-admin/ui/PriorityBadge";
 import { StatusBadge } from "@/components/master-admin/ui/StatusBadge";
 import { formatDate, formatDateTime } from "@/lib/format";
-import type { Work } from "@/lib/types";
+import type { EmailJobRecord, PaymentRecordItem, Work } from "@/lib/types";
 
 export default function EmployeeTaskDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [result, setResult] = useState<{ id: string; work: Work | null } | null>(null);
   const [requestError, setRequestError] = useState<{ id: string; message: string } | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [currentTime, setCurrentTime] = useState<number | null>(null);
   const [progressDraft, setProgressDraft] = useState<{
     workId: string;
@@ -25,15 +27,26 @@ export default function EmployeeTaskDetailPage({ params }: { params: Promise<{ i
   const [reportSummary, setReportSummary] = useState("");
   const [reportRemarks, setReportRemarks] = useState("");
   const [timeSpent, setTimeSpent] = useState("");
-  const [savingAction, setSavingAction] = useState<"progress" | "start" | "submit" | null>(null);
+  const [savingAction, setSavingAction] = useState<"progress" | "start" | "submit" | "email" | null>(null);
   const [actionError, setActionError] = useState("");
   const [actionNotice, setActionNotice] = useState("");
+  const [emailMessage, setEmailMessage] = useState("");
+  const [workEmails, setWorkEmails] = useState<EmailJobRecord[]>([]);
+  const [workPayments, setWorkPayments] = useState<PaymentRecordItem[]>([]);
 
   useEffect(() => {
     let active = true;
     getWork(id)
-      .then((result) => {
-        if (active) setResult({ id, work: result ?? null });
+      .then((res) => {
+        if (!active) return;
+        setRequestError(null);
+        setResult({ id, work: res ?? null });
+        if (res?.id) {
+          void Promise.all([
+            listEmailJobs({ workId: res.id, limit: 10 }).then((r) => active && setWorkEmails(r.items)).catch(() => {}),
+            listPayments({ workId: res.id, limit: 10 }).then((r) => active && setWorkPayments(r.items)).catch(() => {}),
+          ]);
+        }
       })
       .catch((reason: unknown) => {
         if (active) setRequestError({ id, message: reason instanceof Error ? reason.message : "Could not load this task." });
@@ -41,7 +54,7 @@ export default function EmployeeTaskDetailPage({ params }: { params: Promise<{ i
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, reloadKey]);
 
   useEffect(() => {
     const updateTime = () => setCurrentTime(Date.now());
@@ -52,11 +65,54 @@ export default function EmployeeTaskDetailPage({ params }: { params: Promise<{ i
 
   const work = result?.id === id ? result.work : undefined;
   const error = requestError?.id === id ? requestError.message : "";
-  if (work === null) notFound();
+  if (work === null) {
+    return (
+      <div className="space-y-4 rounded-card border border-border bg-surface p-6">
+        <div className="flex items-start gap-2.5 text-fg">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden />
+          <div>
+            <h1 className="text-base font-bold">Work order not found or access revoked</h1>
+            <p className="mt-1 text-sm text-muted">
+              This work order either does not exist or is no longer assigned to your employee account (for example, after reassignment).
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/employee/tasks"
+          className="inline-flex items-center gap-2 rounded-control border border-border bg-surface-2 px-3.5 py-2 text-xs font-bold text-fg hover:border-border-strong"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Back to My Tasks
+        </Link>
+      </div>
+    );
+  }
   if (work === undefined) {
-    return error
-      ? <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p>
-      : <p className="py-16 text-center text-sm text-neutral-500">Loading task…</p>;
+    return error ? (
+      <div role="alert" className="space-y-3 rounded-card border border-danger/30 bg-danger-soft p-5 text-sm text-danger">
+        <p className="font-bold">Could not load work order</p>
+        <p className="text-xs opacity-90">{error}</p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setRequestError(null);
+              setReloadKey((n) => n + 1);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3 py-1.5 text-xs font-bold text-accent-fg hover:bg-accent-hover"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Retry
+          </button>
+          <Link
+            href="/employee/tasks"
+            className="inline-flex items-center gap-1.5 rounded-control border border-border bg-surface px-3 py-1.5 text-xs font-bold text-fg"
+          >
+            Back to My Tasks
+          </Link>
+        </div>
+      </div>
+    ) : (
+      <p className="py-16 text-center text-sm text-muted">Loading task…</p>
+    );
   }
 
   const workId = work.id;
@@ -336,6 +392,92 @@ export default function EmployeeTaskDetailPage({ params }: { params: Promise<{ i
           </ol>
         </section>
       )}
+
+      <section className="grid gap-5 lg:grid-cols-2">
+        <div className="rounded-2xl border border-black/6 bg-white p-5 shadow-sm space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-neutral-900">Customer Progress Email</h2>
+              <p className="text-xs text-neutral-500">Queue a client update email for Master Admin review &amp; dispatch.</p>
+            </div>
+            <Mail className="h-4 w-4 text-neutral-400" />
+          </div>
+          <textarea
+            rows={2}
+            value={emailMessage}
+            onChange={(e) => setEmailMessage(e.target.value)}
+            placeholder="Optional summary note for the customer update email..."
+            className="w-full rounded-control border border-border bg-surface px-3 py-2 text-sm text-fg"
+          />
+          <button
+            type="button"
+            disabled={savingAction !== null}
+            onClick={async () => {
+              setSavingAction("email");
+              setActionError("");
+              setActionNotice("");
+              try {
+                await notifyWorkCustomer(work.id, {
+                  templateKey: "PROJECT_PROGRESS_UPDATE",
+                  message: emailMessage.trim() || undefined,
+                });
+                setEmailMessage("");
+                setActionNotice("Customer progress email queued for Master Admin review.");
+                const refreshed = await listEmailJobs({ workId: work.id, limit: 10 }).catch(() => null);
+                if (refreshed) setWorkEmails(refreshed.items);
+              } catch (err) {
+                setActionError(err instanceof Error ? err.message : "Could not queue customer email.");
+              } finally {
+                setSavingAction(null);
+              }
+            }}
+            className="inline-flex items-center gap-2 rounded-control bg-accent px-4 py-2 text-xs font-bold text-accent-fg hover:bg-accent-hover disabled:opacity-60"
+          >
+            {savingAction === "email" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
+            Request Customer Progress Email
+          </button>
+
+          {workEmails.length > 0 && (
+            <div className="pt-2 border-t border-black/5 space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-neutral-400">Recent Client Emails</p>
+              {workEmails.slice(0, 4).map((em) => (
+                <div key={em.id} className="flex items-center justify-between gap-2 rounded-lg bg-neutral-50 px-3 py-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-neutral-800">{em.subject}</p>
+                    <p className="text-neutral-500">{em.recipientEmail}</p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-neutral-200 px-2 py-0.5 text-[10px] font-bold text-neutral-700">
+                    {em.approvalRequired ? "PENDING APPROVAL" : em.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-2xl border border-black/6 bg-white p-5 shadow-sm space-y-3">
+          <h2 className="text-sm font-bold text-neutral-900">Linked Payments</h2>
+          {workPayments.length === 0 ? (
+            <p className="text-xs text-neutral-500">No payment milestones linked to this work order yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {workPayments.map((pmt) => (
+                <div key={pmt.id} className="flex items-center justify-between gap-3 rounded-lg border border-black/5 bg-neutral-50 px-3 py-2.5 text-xs">
+                  <div>
+                    <p className="font-semibold text-neutral-900">{pmt.code} · {pmt.paymentMilestone}</p>
+                    <p className="text-neutral-500">
+                      Due ₹{(pmt.amountDuePaise / 100).toLocaleString("en-IN")} · Paid ₹{(pmt.amountReceivedPaise / 100).toLocaleString("en-IN")}
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-[10px] font-bold text-neutral-800">
+                    {pmt.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
 
       <p className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs leading-5 text-blue-800">
         Admin controls approval, change requests, and final completion. Employees cannot approve or complete their own work.

@@ -6,6 +6,7 @@ import { Bell, Check, CheckCheck, ExternalLink, Loader2 } from "lucide-react";
 import { EmployeePagination } from "@/components/employee/EmployeePagination";
 import { Card } from "@/components/master-admin/ui/Card";
 import { EmptyState } from "@/components/master-admin/ui/EmptyState";
+import { PushNotificationCard } from "@/components/notifications/PushNotificationCard";
 import { getNotificationsPage, markAllRead, markRead } from "@/lib/api/notifications";
 import { formatDateTime, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -129,6 +130,8 @@ export default function EmployeeNotificationsPage() {
           Mark all read
         </button>
       </section>
+
+      <PushNotificationCard />
 
       <Card padded={false} className="p-3 sm:p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">

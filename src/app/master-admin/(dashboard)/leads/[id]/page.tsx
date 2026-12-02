@@ -339,7 +339,14 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             audience="admin"
             employees={employees}
           />
-          <LeadQuotationPanel leadId={lead.id} audience="admin" />
+          <LeadQuotationPanel
+            leadId={lead.id}
+            lead={lead}
+            audience="admin"
+            onLeadUpdated={(updated) => {
+              if (updated) setLead(updated);
+            }}
+          />
           <LinkedWorkOrdersPanel
             leadId={lead.id}
             audience="admin"

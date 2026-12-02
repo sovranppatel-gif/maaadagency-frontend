@@ -5,6 +5,7 @@ import { Check, Loader2, Paperclip } from "lucide-react";
 import { Modal } from "./ui/Modal";
 import { Avatar } from "./ui/Avatar";
 import { StatusBadge } from "./ui/StatusBadge";
+import { sortEmployeesForAssignment } from "@/lib/api/employees";
 import { useDirectory } from "@/lib/directory";
 import type { Priority, Work } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -163,7 +164,7 @@ export function CreateWorkModal({
           <div>
             <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-neutral-500">Assign Employee (optional)</label>
             <div className="grid max-h-44 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
-              {employees.map((emp) => (
+              {sortEmployeesForAssignment(employees.filter((emp) => emp.isActive !== false)).map((emp) => (
                 <button
                   key={emp.id}
                   type="button"
@@ -175,8 +176,15 @@ export function CreateWorkModal({
                 >
                   <Avatar name={emp.name} color={emp.avatarColor} size="sm" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-bold text-neutral-800">{emp.name}</p>
-                    <p className="truncate text-[11px] text-neutral-500">{emp.role}</p>
+                    <p className="truncate text-xs font-bold text-neutral-800">
+                      {emp.code ? `${emp.code} · ` : ""}{emp.name}
+                    </p>
+                    <p className="truncate text-[11px] text-neutral-500">
+                      {emp.role}
+                      {emp.loginStatus && emp.loginStatus !== "ACTIVE"
+                        ? ` · ${emp.loginStatus === "NO_LOGIN" ? "No login" : emp.loginStatus}`
+                        : ""}
+                    </p>
                   </div>
                   <StatusBadge status={emp.availability} className="shrink-0" />
                 </button>

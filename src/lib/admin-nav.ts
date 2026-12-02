@@ -14,6 +14,9 @@ import {
   BarChart3,
   Settings,
   FileSpreadsheet,
+  IndianRupee,
+  Mail,
+  MessageSquare,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "./types";
@@ -50,10 +53,13 @@ export const adminNavItems: AdminNavItem[] = [
   { label: "Follow-ups", href: "/master-admin/follow-ups", icon: CalendarClock, group: "Pipeline", keywords: "sales reminders contact reports" },
   { label: "Customer Visits", href: "/master-admin/visits", icon: MapPin, group: "Pipeline", keywords: "site meetings schedule calendar visits" },
   { label: "Quotations", href: "/master-admin/quotations", icon: FileText, group: "Pipeline", keywords: "quotes pricing approval pdf" },
+  { label: "Payments", href: "/master-admin/payments", icon: IndianRupee, group: "Pipeline", roles: ["MASTER_ADMIN"], keywords: "invoices billing advances due" },
   { label: "Clients", href: "/master-admin/clients", icon: Building2, group: "Directory", keywords: "customers companies" },
   { label: "Projects", href: "/master-admin/projects", icon: FolderKanban, group: "Directory" },
   { label: "Employees", href: "/master-admin/employees", icon: Users, group: "Directory", roles: ["MASTER_ADMIN", "ADMIN"], keywords: "team staff" },
   { label: "Services", href: "/master-admin/services", icon: Layers, group: "Directory" },
+  { label: "Team Chat", href: "/master-admin/chat", icon: MessageSquare, group: "Workspace", keywords: "firestore messages internal rooms" },
+  { label: "Communications", href: "/master-admin/communications", icon: Mail, group: "Workspace", roles: ["MASTER_ADMIN"], keywords: "email automation templates smtp resend fcm" },
   { label: "Files & Reports", href: "/master-admin/files", icon: FileText, group: "Workspace", keywords: "uploads documents" },
   { label: "Notifications", href: "/master-admin/notifications", icon: Bell, group: "Workspace", keywords: "alerts" },
   { label: "Settings", href: "/master-admin/settings", icon: Settings, group: "Workspace", roles: ["MASTER_ADMIN"], keywords: "config whatsapp ai" },
