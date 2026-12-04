@@ -30,15 +30,18 @@ export function PushNotificationCard() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setPermission(getBrowserNotificationPermission());
-    setHasToken(Boolean(getStoredFcmToken()));
     Promise.all([getCommunicationStatus(), getNotificationPreferences()])
       .then(([comm, prefRes]) => {
+        setPermission(getBrowserNotificationPermission());
+        setHasToken(Boolean(getStoredFcmToken()));
         setStatus(comm);
         setPrefs(prefRes.preferences);
         setActiveDevices(prefRes.activeDevices);
       })
-      .catch(() => {})
+      .catch(() => {
+        setPermission(getBrowserNotificationPermission());
+        setHasToken(Boolean(getStoredFcmToken()));
+      })
       .finally(() => setLoading(false));
   }, []);
 

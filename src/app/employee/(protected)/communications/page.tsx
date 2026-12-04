@@ -21,7 +21,6 @@ export default function EmployeeCommunicationsPage() {
   const [error, setError] = useState("");
 
   const loadAll = useCallback(async () => {
-    setLoading(true);
     try {
       const [sRes, eRes, pRes] = await Promise.all([
         getCommunicationStatus(),
@@ -40,7 +39,10 @@ export default function EmployeeCommunicationsPage() {
   }, []);
 
   useEffect(() => {
-    void loadAll();
+    const timer = window.setTimeout(() => {
+      void loadAll();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [loadAll]);
 
   async function handleReminderRequest(paymentId: string) {

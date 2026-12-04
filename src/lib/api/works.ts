@@ -37,8 +37,12 @@ export interface WorkPageMeta {
 export interface WorkProgressUpdate {
   progress?: number;
   start?: boolean;
+  completedWork?: string;
+  nextPlannedActivity?: string;
   progressNote?: string;
+  supportingReference?: string;
   blockedReason?: string;
+  idempotencyKey?: string;
 }
 
 export async function getWorks(filters: WorkFilters = {}): Promise<Work[]> {
@@ -136,4 +140,62 @@ export async function submitWork(
     if (err instanceof ApiError && err.status === 404) return undefined;
     throw err;
   }
+}
+
+export async function replaceWorkChecklist(
+    id: string,
+    checklistProgressEnabled: boolean,
+    items: Array<{ id?: string; title: string; description?: string; required: boolean; displayOrder?: number }>
+  ): Promise<Work> {
+    return http.put<Work>(`/works/${id}/checklist`, { checklistProgressEnabled, items });
+}
+
+export async function toggleWorkChecklistItem(id: string, itemId: string, completed: boolean): Promise<Work> {
+    return http.patch<Work>(`/works/${id}/checklist/${itemId}`, { completed });
+}
+
+export async function reportWorkBlocker(
+    id: string,
+    data: { category: string; description: string; expectedResolutionDate?: string; supportingReference?: string }
+  ): Promise<Work> {
+    return http.post<Work>(`/works/${id}/blocker`, data);
+}
+
+export async function resolveWorkBlocker(id: string, resolutionNote = ""): Promise<Work> {
+    return http.post<Work>(`/works/${id}/blocker/resolve`, { resolutionNote });
+}
+
+export async function requestWorkDeadlineExtension(
+    id: string,
+    data: { requestedDeadline: string; reason: string; supportingNote?: string }
+  ): Promise<Work> {
+    return http.post<Work>(`/works/${id}/deadline-extension`, data);
+}
+
+export async function reviewWorkDeadlineExtension(
+    id: string,
+    requestId: string,
+    data: { decision: "APPROVE" | "REJECT"; reviewNote?: string }
+  ): Promise<Work> {
+    return http.post<Work>(`/works/${id}/deadline-extension/${requestId}`, data);
+}
+
+export async function submitWorkVersion(
+    id: string,
+    data: {
+      summary: string;
+      completedDeliverables?: string;
+      remarks?: string;
+      externalLinks?: Array<{ label?: string; url: string }>;
+      fileIds?: string[];
+    }
+  ): Promise<Work> {
+    return http.post<Work>(`/works/${id}/submissions`, data);
+}
+
+export async function reviewWorkSubmission(
+    id: string,
+    data: { submissionId: string; decision: "APPROVE" | "CHANGES_REQUESTED"; feedback?: string }
+  ): Promise<Work> {
+    return http.post<Work>(`/works/${id}/submissions/review`, data);
 }

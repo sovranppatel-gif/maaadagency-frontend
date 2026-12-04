@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import { AlertTriangle, CheckCircle2, FilePlus2, FileText, Loader2, RotateCcw, Send, ShieldCheck, XCircle } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertTriangle, FilePlus2, FileText, Loader2, RotateCcw, ShieldCheck, X, XCircle } from "lucide-react";
 import { Card } from "@/components/master-admin/ui/Card";
+import { InlineQuotationActions } from "./InlineQuotationActions";
+import { QuotationEditor } from "./QuotationEditor";
 import {
   reopenLeadDeal,
   requestLeadDealClosure,
@@ -14,6 +15,8 @@ import {
   formatPaise,
   formatQuotationDate,
   getQuotationsPage,
+  getActiveSentQuotationVersion,
+  getAcceptedQuotationVersion,
   QUOTATION_REJECTION_CATEGORIES,
   type CustomerDecisionStatus,
   type Quotation,
@@ -63,9 +66,27 @@ export function LeadQuotationPanel({
   const [reviewNote, setReviewNote] = useState("");
   const [closureWorking, setClosureWorking] = useState(false);
   const [closureMsg, setClosureMsg] = useState("");
+  const [newQuoteOpen, setNewQuoteOpen] = useState(false);
+  const [inlineNotice, setInlineNotice] = useState("");
+  const onQuotationsChangeRef = useRef(onQuotationsChange);
+  useEffect(() => {
+    onQuotationsChangeRef.current = onQuotationsChange;
+  }, [onQuotationsChange]);
 
   const isAdmin = audience === "admin";
-  const basePath = isAdmin ? "/master-admin/quotations" : "/employee/quotations";
+
+  const refreshQuotations = useCallback(async () => {
+    try {
+      const result = await getQuotationsPage({ leadId, page: 1, limit: 20 });
+      setQuotations(result.quotations);
+      onQuotationsChangeRef.current?.(result.quotations);
+      setError("");
+    } catch (reason: unknown) {
+      setError(reason instanceof Error ? reason.message : "Could not load quotations.");
+    } finally {
+      setLoading(false);
+    }
+  }, [leadId]);
 
   useEffect(() => {
     let active = true;
@@ -73,7 +94,7 @@ export function LeadQuotationPanel({
       .then((result) => {
         if (!active) return;
         setQuotations(result.quotations);
-        onQuotationsChange?.(result.quotations);
+        onQuotationsChangeRef.current?.(result.quotations);
         setError("");
       })
       .catch((reason: unknown) => {
@@ -85,7 +106,38 @@ export function LeadQuotationPanel({
     return () => {
       active = false;
     };
-  }, [leadId, refreshSignal, onQuotationsChange]);
+  }, [leadId, refreshSignal]);
+
+  const handleQuotationUpdated = useCallback(
+    (updated: Quotation, noticeMessage?: string) => {
+      setQuotations((prev) => {
+        const next = prev.map((q) => (q.id === updated.id ? updated : q));
+        onQuotationsChangeRef.current?.(next);
+        return next;
+      });
+      if (noticeMessage) setInlineNotice(noticeMessage);
+      onLeadUpdated?.();
+    },
+    [onLeadUpdated]
+  );
+
+  const handleQuotationCreated = useCallback(
+    (created: Quotation, noticeMessage?: string) => {
+      setQuotations((prev) => {
+        const next = [created, ...prev.filter((q) => q.id !== created.id)];
+        onQuotationsChangeRef.current?.(next);
+        return next;
+      });
+      if (noticeMessage) setInlineNotice(noticeMessage);
+      onLeadUpdated?.();
+    },
+    [onLeadUpdated]
+  );
+
+  const handleRefreshAll = useCallback(() => {
+    void refreshQuotations();
+    onLeadUpdated?.();
+  }, [refreshQuotations, onLeadUpdated]);
 
   const hasCustomerRejection = quotations.some(
     (q) => q.status === "REJECTED" && q.customerDecisionStatus === "REJECTED"
@@ -156,7 +208,7 @@ export function LeadQuotationPanel({
   }
 
   return (
-    <Card padding="none">
+    <Card padded={false}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
         <div className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-control bg-surface-2 text-fg">
@@ -170,12 +222,14 @@ export function LeadQuotationPanel({
           </div>
         </div>
         {!isClosedLost && (
-          <Link
-            href={`${basePath}/new?leadId=${encodeURIComponent(leadId)}`}
+          <button
+            type="button"
+            onClick={() => setNewQuoteOpen((prev) => !prev)}
             className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3 py-2 text-xs font-bold text-accent-fg transition-colors hover:bg-accent-hover"
           >
-            <FilePlus2 className="h-3.5 w-3.5" aria-hidden /> New quote
-          </Link>
+            {newQuoteOpen ? <X className="h-3.5 w-3.5" aria-hidden /> : <FilePlus2 className="h-3.5 w-3.5" aria-hidden />}
+            {newQuoteOpen ? "Close New Quote" : "New quote"}
+          </button>
         )}
       </div>
 
@@ -185,10 +239,36 @@ export function LeadQuotationPanel({
             {error}
           </p>
         )}
-        {closureMsg && (
+        {(closureMsg || inlineNotice) && (
           <p role="status" className="rounded-control border border-success/30 bg-success-soft p-3 text-xs font-semibold text-success">
-            {closureMsg}
+            {inlineNotice || closureMsg}
           </p>
+        )}
+
+        {newQuoteOpen && !isClosedLost && (
+          <div className="rounded-card border border-accent/30 bg-surface-2/40 p-4">
+            <div className="mb-3 flex items-center justify-between border-b border-border pb-2">
+              <p className="text-xs font-bold uppercase tracking-wide text-fg">
+                Create Inline Quotation for {lead?.clientName || lead?.code || "Lead"}
+              </p>
+              <button
+                type="button"
+                onClick={() => setNewQuoteOpen(false)}
+                className="text-xs font-semibold text-muted hover:text-fg"
+              >
+                Cancel
+              </button>
+            </div>
+            <QuotationEditor
+              audience={audience}
+              initialLeadId={leadId}
+              onSaved={(created) => {
+                setNewQuoteOpen(false);
+                handleQuotationCreated(created, `Quotation ${created.quotationNumber} saved.`);
+              }}
+              onCancel={() => setNewQuoteOpen(false)}
+            />
+          </div>
         )}
 
         {/* Deal Closure Status Banners */}
@@ -282,9 +362,16 @@ export function LeadQuotationPanel({
         ) : (
           <div className="space-y-2.5">
             {quotations.map((quote) => {
-              const effectiveDecision: CustomerDecisionStatus = quote.customerDecisionStatus ?? "NOT_SENT";
+              const activeSentVersion = getActiveSentQuotationVersion(quote);
+              const acceptedVersion = getAcceptedQuotationVersion(quote);
+              const customerFacingVersion = acceptedVersion ?? activeSentVersion ?? quote;
+              const effectiveDecision: CustomerDecisionStatus =
+                acceptedVersion?.customerDecisionStatus ??
+                activeSentVersion?.customerDecisionStatus ??
+                quote.customerDecisionStatus ??
+                "NOT_SENT";
               const pendingAdminVerification =
-                quote.status === "ACCEPTED" && quote.customerDecisionVerificationStatus === "PENDING_VERIFICATION";
+                acceptedVersion?.customerDecisionVerificationStatus === "PENDING_VERIFICATION";
 
               return (
                 <div
@@ -294,17 +381,14 @@ export function LeadQuotationPanel({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Link
-                          href={`${basePath}/${quote.id}`}
-                          className="font-num text-sm font-extrabold text-fg hover:text-accent"
-                        >
+                        <span className="font-num text-sm font-extrabold text-fg">
                           {quote.quotationNumber}
-                        </Link>
-                        <span className="rounded-full bg-surface px-2 py-0.5 font-num text-[10px] font-bold text-muted">
-                          v{quote.version}
                         </span>
-                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${statusTone(quote.status)}`}>
-                          {quote.status.replaceAll("_", " ")}
+                        <span className="rounded-full bg-surface px-2 py-0.5 font-num text-[10px] font-bold text-muted">
+                          v{customerFacingVersion.version}
+                        </span>
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${statusTone(customerFacingVersion.status)}`}>
+                          {customerFacingVersion.status.replaceAll("_", " ")}
                         </span>
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${customerDecisionTone(effectiveDecision)}`}>
                           Customer: {effectiveDecision.replaceAll("_", " ")}
@@ -321,43 +405,36 @@ export function LeadQuotationPanel({
                         <p className="text-sm font-semibold text-fg">{quote.title}</p>
                       )}
 
+                      {(acceptedVersion || activeSentVersion) &&
+                        customerFacingVersion.version !== quote.version && (
+                        <p className="text-xs font-semibold text-info">
+                          Version {customerFacingVersion.version} is {acceptedVersion ? "accepted" : "sent to the customer"}; version {quote.version} is currently {quote.status.toLowerCase().replaceAll("_", " ")}.
+                        </p>
+                      )}
+
                       <p className="text-xs text-muted">
-                        Valid until {formatQuotationDate(quote.validUntil)}
-                        {quote.sentAt ? ` · Sent via ${quote.sentMethod?.replaceAll("_", " ")} on ${formatDateTime(quote.sentAt)}` : ""}
-                        {quote.convertedWorkCode ? ` · Work ${quote.convertedWorkCode}` : ""}
+                        Valid until {formatQuotationDate(customerFacingVersion.validUntil)}
+                        {customerFacingVersion.sentAt ? ` · Sent via ${customerFacingVersion.sentMethod?.replaceAll("_", " ")} on ${formatDateTime(customerFacingVersion.sentAt)}` : ""}
+                        {acceptedVersion?.convertedWorkCode ? ` · Work ${acceptedVersion.convertedWorkCode}` : quote.convertedWorkCode ? ` · Work ${quote.convertedWorkCode}` : ""}
                       </p>
                     </div>
 
-                    <div className="flex flex-col items-end gap-2">
+                    <div className="flex flex-col items-end gap-1">
                       <span className="font-num text-sm font-extrabold text-fg">
-                        {formatPaise(quote.totals.grandTotalPaise)}
+                        {formatPaise(customerFacingVersion.totals.grandTotalPaise)}
                       </span>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {!isAdmin && quote.status === "APPROVED" && (
-                          <Link
-                            href={`${basePath}/${quote.id}`}
-                            className="inline-flex items-center gap-1 rounded-control bg-accent px-2.5 py-1 text-[11px] font-bold text-accent-fg hover:bg-accent-hover"
-                          >
-                            <Send className="h-3 w-3" aria-hidden /> Ready to Send
-                          </Link>
-                        )}
-                        {isAdmin && pendingAdminVerification && (
-                          <Link
-                            href={`${basePath}/${quote.id}`}
-                            className="inline-flex items-center gap-1 rounded-control bg-accent px-2.5 py-1 text-[11px] font-bold text-accent-fg hover:bg-accent-hover"
-                          >
-                            <CheckCircle2 className="h-3 w-3" aria-hidden /> Verify &amp; Convert
-                          </Link>
-                        )}
-                        <Link
-                          href={`${basePath}/${quote.id}`}
-                          className="rounded-control border border-border bg-surface px-2.5 py-1 text-[11px] font-bold text-fg transition-colors hover:bg-surface-2"
-                        >
-                          Open Quote →
-                        </Link>
-                      </div>
                     </div>
                   </div>
+
+                  <InlineQuotationActions
+                    quotation={quote}
+                    lead={lead}
+                    audience={audience}
+                    siblingQuotations={quotations}
+                    onQuotationUpdated={handleQuotationUpdated}
+                    onQuotationCreated={handleQuotationCreated}
+                    onRefreshAll={handleRefreshAll}
+                  />
                 </div>
               );
             })}

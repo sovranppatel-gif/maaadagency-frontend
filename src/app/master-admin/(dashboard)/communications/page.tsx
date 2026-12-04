@@ -77,7 +77,6 @@ export default function MasterAdminCommunicationsPage() {
   const [error, setError] = useState("");
 
   const loadAll = useCallback(async () => {
-    setLoading(true);
     try {
       const [sRes, jRes, tRes, supRes] = await Promise.all([
         getAdminCommunicationSettings(),
@@ -91,7 +90,20 @@ export default function MasterAdminCommunicationsPage() {
       setTemplates(tRes);
       setSuppressions(supRes);
       if (tRes.length > 0) {
-        setSelectedTplKey((prev) => prev || tRes[0].key);
+        setSelectedTplKey((prev) => {
+          const nextKey = prev || tRes[0].key;
+          const found = tRes.find((t) => t.key === nextKey);
+          if (found) {
+            setTplDraft({
+              name: found.name,
+              subject: found.subject,
+              htmlBody: found.htmlBody,
+              textBody: found.textBody,
+              active: found.active,
+            });
+          }
+          return nextKey;
+        });
       }
       setError("");
     } catch (err) {
@@ -102,23 +114,11 @@ export default function MasterAdminCommunicationsPage() {
   }, [statusFilter, search]);
 
   useEffect(() => {
-    void loadAll();
+    const timer = window.setTimeout(() => {
+      void loadAll();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [loadAll]);
-
-  useEffect(() => {
-    const found = templates.find((t) => t.key === selectedTplKey);
-    if (found) {
-      setTplDraft({
-        name: found.name,
-        subject: found.subject,
-        htmlBody: found.htmlBody,
-        textBody: found.textBody,
-        active: found.active,
-      });
-      setPreviewHtml("");
-      setPreviewSubject("");
-    }
-  }, [selectedTplKey, templates]);
 
   async function handleRunScheduled() {
     setBusyId("cron");
@@ -484,7 +484,18 @@ export default function MasterAdminCommunicationsPage() {
                 <li key={tpl.key}>
                   <button
                     type="button"
-                    onClick={() => setSelectedTplKey(tpl.key)}
+                    onClick={() => {
+                      setSelectedTplKey(tpl.key);
+                      setTplDraft({
+                        name: tpl.name,
+                        subject: tpl.subject,
+                        htmlBody: tpl.htmlBody,
+                        textBody: tpl.textBody,
+                        active: tpl.active,
+                      });
+                      setPreviewHtml("");
+                      setPreviewSubject("");
+                    }}
                     className={cn(
                       "w-full px-4 py-2.5 text-left text-xs transition-colors",
                       selectedTplKey === tpl.key ? "bg-accent-soft/40 font-bold text-fg" : "hover:bg-surface-2 text-muted"

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { QuotationEditor } from "./QuotationEditor";
 import { ConvertToWorkModal } from "./ConvertToWorkModal";
+import { CustomerResponseModal } from "./CustomerResponseModal";
 import {
   approveQuotation,
   expireQuotation,
@@ -25,6 +26,8 @@ import {
   formatQuotationDate,
   getQuotation,
   getQuotationPdf,
+  getActiveSentQuotationVersion,
+  getAcceptedQuotationVersion,
   parseRupeesToPaise,
   QUOTATION_REJECTION_CATEGORIES,
   recordCustomerDecision,
@@ -32,7 +35,7 @@ import {
   rejectQuotation,
   requestQuotationRevision,
   startQuotationRevision,
-  verifyCustomerDecision,
+  submitQuotation,
   type CustomerDecisionEvidenceType,
   type CustomerDecisionStatus,
   type Quotation,
@@ -99,6 +102,7 @@ export function QuotationDetail({
   const [quotation, setQuotation] = useState(initialQuotation);
   const [working, setWorking] = useState(false);
   const [adminEditing, setAdminEditing] = useState(false);
+  const [draftEditorOpen, setDraftEditorOpen] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [reason, setReason] = useState("");
@@ -123,8 +127,8 @@ export function QuotationDetail({
   const [rejectionCategory, setRejectionCategory] = useState<string>(QUOTATION_REJECTION_CATEGORIES[0]);
 
   // Verification / conversion state
-  const [verifyNote, setVerifyNote] = useState("");
   const [convertOpen, setConvertOpen] = useState(false);
+  const [responseMode, setResponseMode] = useState<"ACCEPTED" | "REJECTED" | null>(null);
 
   // PDF state
   const [pdfUrl, setPdfUrl] = useState("");
@@ -136,6 +140,9 @@ export function QuotationDetail({
   const isAdmin = audience === "admin";
   const quotePath = isAdmin ? "/master-admin/quotations" : "/employee/quotations";
   const leadPath = isAdmin ? "/master-admin/leads" : "/employee/leads";
+  const activeSentVersion = getActiveSentQuotationVersion(quotation);
+  const acceptedVersion = getAcceptedQuotationVersion(quotation);
+  const customerFacingVersion = acceptedVersion ?? activeSentVersion;
 
   useEffect(() => {
     const initialTimer = window.setTimeout(() => setCurrentTime(Date.now()), 0);
@@ -165,7 +172,6 @@ export function QuotationDetail({
       setQuotation(updated);
       if (updated.version !== quotation.version) setPdfVersion(updated.version);
       setReason("");
-      setVerifyNote("");
       setRequestedChanges("");
       setRequestedAmountInput("");
       setSentNote("");
@@ -283,6 +289,8 @@ export function QuotationDetail({
     expiryTime < currentTime + 7 * 24 * 60 * 60 * 1000;
 
   const effectiveCustomerDecision: CustomerDecisionStatus =
+    acceptedVersion?.customerDecisionStatus ??
+    activeSentVersion?.customerDecisionStatus ??
     quotation.customerDecisionStatus ??
     (quotation.status === "ACCEPTED"
       ? "ACCEPTED"
@@ -293,22 +301,23 @@ export function QuotationDetail({
           : "NOT_SENT");
 
   const pendingAdminVerification =
-    quotation.status === "ACCEPTED" &&
-    effectiveCustomerDecision === "ACCEPTED" &&
-    quotation.customerDecisionVerificationStatus === "PENDING_VERIFICATION";
+    acceptedVersion?.customerDecisionVerificationStatus === "PENDING_VERIFICATION";
 
   const canStartRevision =
     ["APPROVED", "SENT", "ACCEPTED", "REJECTED", "EXPIRED"].includes(quotation.status) ||
     (quotation.status === "REVISION_REQUESTED" && effectiveCustomerDecision === "CHANGES_REQUESTED");
 
-  const canConvertToWork =
+  const canConvertToWork = Boolean(
     isAdmin &&
-    quotation.approvalStatus === "APPROVED" &&
-    quotation.status === "ACCEPTED" &&
-    effectiveCustomerDecision === "ACCEPTED" &&
-    !pendingAdminVerification &&
-    quotation.lineItems.length > 0 &&
-    !quotation.convertedWorkId;
+    acceptedVersion &&
+    acceptedVersion.lineItems.length > 0 &&
+    !acceptedVersion.convertedWorkId
+  );
+  const convertedVersion = acceptedVersion?.convertedWorkId
+    ? acceptedVersion
+    : quotation.convertedWorkId
+      ? quotation
+      : null;
 
   const selectedPdfVersion =
     pdfVersion === quotation.version
@@ -425,24 +434,189 @@ export function QuotationDetail({
           </div>
         </div>
 
-        {/* Work Order Converted Banner */}
-        {quotation.convertedWorkId && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-card border border-success/30 bg-success-soft p-3.5 text-sm text-success">
-            <div className="flex items-center gap-2 font-semibold">
-              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
-              <span>
-                Converted to Work Order {quotation.convertedWorkCode || ""}
-                {quotation.convertedAt ? ` on ${formatDateTime(quotation.convertedAt)}` : ""}
-              </span>
-            </div>
-            {isAdmin && (
-              <Link
-                href={`/master-admin/work/${quotation.convertedWorkId}`}
-                className="rounded-control bg-success px-3 py-1.5 text-xs font-bold text-accent-fg transition-opacity hover:opacity-90"
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+          {isEditable(quotation) && (
+            <>
+              <button
+                type="button"
+                onClick={() => setDraftEditorOpen((open) => !open)}
+                className="inline-flex items-center gap-1.5 rounded-control border border-border bg-surface px-3 py-2 text-xs font-bold text-fg hover:bg-surface-2"
               >
-                Open Work Order →
-              </Link>
-            )}
+                <Pencil className="h-3.5 w-3.5" aria-hidden />
+                {draftEditorOpen ? "Close Editor" : "Edit Quotation"}
+              </button>
+              <button
+                type="button"
+                disabled={working}
+                onClick={() => void runAction("submit", (key) => submitQuotation(quotation.id, key), "Submitted for approval")}
+                className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3 py-2 text-xs font-bold text-accent-fg hover:bg-accent-hover disabled:opacity-50"
+              >
+                <Send className="h-3.5 w-3.5" aria-hidden /> Submit for Approval
+              </button>
+            </>
+          )}
+          {quotation.status === "PENDING_APPROVAL" && (
+            <p className="rounded-control bg-warning-soft px-3 py-2 text-xs font-bold text-warning">
+              Awaiting Master Admin Approval
+            </p>
+          )}
+          {quotation.status === "APPROVED" && (
+            <button
+              type="button"
+              disabled={!canOpenPdf(quotation)}
+              onClick={() => void loadPdf(quotation.version, true)}
+              className="inline-flex items-center gap-1.5 rounded-control border border-border bg-surface px-3 py-2 text-xs font-bold text-fg disabled:opacity-50"
+            >
+              <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden /> Download PDF
+            </button>
+          )}
+          {activeSentVersion && (
+            <>
+              <button
+                type="button"
+                onClick={() => void loadPdf(activeSentVersion.version, true)}
+                className="inline-flex items-center gap-1.5 rounded-control border border-border bg-surface px-3 py-2 text-xs font-bold text-fg"
+              >
+                <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden /> Version {activeSentVersion.version} PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => setResponseMode("ACCEPTED")}
+                className="inline-flex items-center gap-1.5 rounded-control bg-success px-3 py-2 text-xs font-bold text-accent-fg"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> Customer Accepted
+              </button>
+              <button
+                type="button"
+                onClick={() => setResponseMode("REJECTED")}
+                className="inline-flex items-center gap-1.5 rounded-control border border-danger/30 bg-danger-soft px-3 py-2 text-xs font-bold text-danger"
+              >
+                <XCircle className="h-3.5 w-3.5" aria-hidden /> Customer Rejected
+              </button>
+              {quotation.leadId && (
+                <Link
+                  href={`${leadPath}/${quotation.leadId}#follow-ups`}
+                  className="rounded-control border border-border bg-surface px-3 py-2 text-xs font-bold text-fg"
+                >
+                  Follow-up Later
+                </Link>
+              )}
+            </>
+          )}
+          {acceptedVersion && !convertedVersion?.convertedWorkId && (
+            isAdmin ? (
+              <button
+                type="button"
+                onClick={() => setConvertOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3 py-2 text-xs font-bold text-accent-fg"
+              >
+                <Workflow className="h-3.5 w-3.5" aria-hidden />
+                {acceptedVersion.customerDecisionVerificationStatus === "VERIFIED" ? "Assign Work" : "Confirm Acceptance & Assign Work"}
+              </button>
+            ) : (
+              <p className="rounded-control bg-warning-soft px-3 py-2 text-xs font-bold text-warning">
+                Awaiting Work Assignment
+              </p>
+            )
+          )}
+        </div>
+
+        {customerFacingVersion && customerFacingVersion.version !== quotation.version && (
+          <p role="status" className="mt-3 rounded-control border border-info/30 bg-info-soft/30 px-3 py-2 text-xs font-semibold text-fg">
+            Version {customerFacingVersion.version} is {acceptedVersion ? "accepted" : "sent to the customer"}; version {quotation.version} is currently {quotation.status.toLowerCase().replaceAll("_", " ")}.
+          </p>
+        )}
+
+        {/* Work Order Assignment & Conversion Status */}
+        {convertedVersion?.convertedWorkId ? (
+          <div className="mt-4 space-y-3 rounded-card border border-success/30 bg-success-soft p-4 text-sm text-success">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 font-bold">
+                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
+                <span>
+                  Converted to Work Order {convertedVersion.convertedWorkSummary?.code || convertedVersion.convertedWorkCode || ""}
+                  {convertedVersion.convertedAt ? ` on ${formatDateTime(convertedVersion.convertedAt)}` : ""}
+                </span>
+              </div>
+              {isAdmin ? (
+                <Link
+                  href={`/master-admin/work/${convertedVersion.convertedWorkId}`}
+                  className="inline-flex items-center gap-1.5 rounded-control bg-success px-3.5 py-1.5 text-xs font-bold text-accent-fg transition-opacity hover:opacity-90"
+                >
+                  View Work Order →
+                </Link>
+              ) : convertedVersion.convertedWorkSummary?.canEmployeeOpen ? (
+                <Link
+                  href={`/employee/tasks/${convertedVersion.convertedWorkSummary.code || convertedVersion.convertedWorkId}`}
+                  className="inline-flex items-center gap-1.5 rounded-control bg-success px-3.5 py-1.5 text-xs font-bold text-accent-fg transition-opacity hover:opacity-90"
+                >
+                  View Work Order →
+                </Link>
+              ) : (
+                <span className="rounded-control border border-success/30 bg-surface/70 px-2.5 py-1 text-xs font-semibold text-fg">
+                  Linked Work Order Summary
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 border-t border-success/20 pt-3 text-xs text-fg sm:grid-cols-5">
+              <div>
+                <p className="label-caps text-[10px]">Work Order Code</p>
+                <p className="mt-0.5 font-num font-bold">
+                  {convertedVersion.convertedWorkSummary?.code || convertedVersion.convertedWorkCode || "—"}
+                </p>
+              </div>
+              <div>
+                <p className="label-caps text-[10px]">Assigned Employee</p>
+                <p className="mt-0.5 font-semibold">
+                  {convertedVersion.convertedWorkSummary?.assignedEmployeeName || "Assigned"}
+                </p>
+              </div>
+              <div>
+                <p className="label-caps text-[10px]">Service</p>
+                <p className="mt-0.5 truncate font-medium">
+                  {convertedVersion.convertedWorkSummary?.service || "As quoted"}
+                </p>
+              </div>
+              <div>
+                <p className="label-caps text-[10px]">Deadline</p>
+                <p className="mt-0.5 font-num font-semibold">
+                  {convertedVersion.convertedWorkSummary?.deadline
+                    ? formatDate(convertedVersion.convertedWorkSummary.deadline)
+                    : "—"}
+                </p>
+              </div>
+              <div>
+                <p className="label-caps text-[10px]">Current Status</p>
+                <p className="mt-0.5 font-bold uppercase">
+                  {(convertedVersion.convertedWorkSummary?.status || "ASSIGNED").replaceAll("_", " ")}
+                </p>
+              </div>
+            </div>
+          </div>
+        ) : (acceptedVersion || quotation.status !== "DRAFT") && (
+          <div
+            className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-card border p-4 ${
+              canConvertToWork
+                ? "border-accent/30 bg-accent-soft"
+                : ["REJECTED", "EXPIRED"].includes(quotation.status)
+                  ? "border-danger/30 bg-danger-soft/50"
+                  : "border-border bg-surface-2/60"
+            }`}
+          >
+            <div>
+              <p className="text-sm font-bold text-fg">Work Order Assignment</p>
+              <p className="mt-0.5 text-xs text-muted">
+                {canConvertToWork
+                  ? `Customer acceptance for v${acceptedVersion?.version ?? quotation.version} is recorded. Confirm it and assign an active Execution Employee without leaving this page.`
+                  : ["REJECTED", "EXPIRED"].includes(quotation.status)
+                    ? "Conversion blocked: rejected or expired quotations cannot be converted into a Work Order."
+                    : quotation.approvalStatus !== "APPROVED"
+                      ? "Master Admin approval is required before Work Order assignment becomes available."
+                      : pendingAdminVerification
+                        ? "Awaiting Customer Acceptance Verification by Master Admin before assigning Work."
+                        : "Awaiting Customer Acceptance — Work Order is created only after documented customer acceptance is verified."}
+              </p>
+            </div>
           </div>
         )}
 
@@ -453,63 +627,19 @@ export function QuotationDetail({
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
               <div>
                 <p className="text-sm font-bold">
-                  {isAdmin
-                    ? "Customer acceptance reported by employee — verify before Work Order conversion"
-                    : "Acceptance reported — awaiting Master Admin verification"}
+                      {isAdmin
+                        ? `Customer acceptance for v${acceptedVersion?.version ?? quotation.version} is awaiting verification`
+                        : `Acceptance for v${acceptedVersion?.version ?? quotation.version} is awaiting Master Admin verification`}
                 </p>
                 <p className="mt-0.5 text-xs">
-                  Master Admin must confirm documented customer acceptance before a Work Order can be created.
+                  Confirm the accepted version and assign the execution employee in one step.
                 </p>
               </div>
             </div>
-            {isAdmin && (
-              <div className="flex flex-wrap items-center gap-2 border-t border-warning/20 pt-3">
-                <input
-                  type="text"
-                  value={verifyNote}
-                  onChange={(e) => setVerifyNote(e.target.value)}
-                  placeholder="Verification remark or reference note (optional)…"
-                  className="min-w-[220px] flex-1 rounded-control border border-border bg-surface px-3 py-2 text-xs text-fg outline-none focus:border-accent"
-                />
-                <button
-                  type="button"
-                  disabled={working}
-                  onClick={() =>
-                    void runAction(
-                      "verify_acceptance",
-                      (key) => verifyCustomerDecision(quotation.id, { note: verifyNote }, key),
-                      "Customer acceptance verified"
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-control bg-accent px-4 py-2 text-xs font-bold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
-                >
-                  <ShieldCheck className="h-4 w-4" aria-hidden />
-                  Confirm Customer Acceptance
-                </button>
-              </div>
-            )}
           </div>
         )}
 
-        {/* Ready for Work Order Conversion */}
-        {canConvertToWork && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-card border border-accent/30 bg-accent-soft p-4">
-            <div>
-              <p className="text-sm font-bold text-fg">Ready for Work Order Conversion</p>
-              <p className="mt-0.5 text-xs text-muted">
-                This quotation is internally approved, accepted by the customer, and verified. Assign an execution specialist without altering Lead Sales ownership.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setConvertOpen(true)}
-              className="inline-flex items-center gap-2 rounded-control bg-accent px-4 py-2 text-xs font-bold text-accent-fg transition-colors hover:bg-accent-hover"
-            >
-              <Workflow className="h-4 w-4" aria-hidden />
-              Convert to Work Order
-            </button>
-          </div>
-        )}
+      {/* Lead Scope, Deliverables & Terms (if any) */}
 
         {(expiresSoon || (quotation.status === "SENT" && isExpiredByDate)) && (
           <p
@@ -592,7 +722,7 @@ export function QuotationDetail({
       )}
 
       {/* Editable Draft OR Admin Pre-Approval Edit */}
-      {(isEditable(quotation) || (isAdmin && quotation.status === "PENDING_APPROVAL" && adminEditing)) && (
+      {((isEditable(quotation) && draftEditorOpen) || (isAdmin && quotation.status === "PENDING_APPROVAL" && adminEditing)) && (
         <QuotationEditor
           audience={audience}
           initialQuotation={quotation}
@@ -680,7 +810,11 @@ export function QuotationDetail({
 
           {/* Employee & Admin: Send Approved Quotation to Customer */}
           {quotation.status === "APPROVED" && (
-            <div className="space-y-3 rounded-control border border-accent/25 bg-accent-soft/20 p-4">
+            <details className="rounded-control border border-accent/25 bg-accent-soft/20 p-4">
+              <summary className="cursor-pointer text-sm font-bold text-fg">
+                Ready to send the approved quotation to the customer
+              </summary>
+              <div className="mt-3 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-sm font-bold text-fg">Ready to Send to Customer</p>
@@ -693,9 +827,14 @@ export function QuotationDetail({
                     type="button"
                     disabled={working || isExpiredByDate}
                     onClick={() => {
-                      setEmailTo(quotation.client?.email || "");
-                      setEmailSubject(`Quotation ${quotation.quotationNumber} (v${quotation.version}) — ${quotation.service}`);
-                      setEmailMessage(`Dear ${quotation.clientName},\n\nPlease find attached your approved quotation ${quotation.quotationNumber} for ${quotation.service}.`);
+                      const serviceSummary =
+                        quotation.lineItems.map((i) => i.serviceName).filter(Boolean).join(", ") ||
+                        quotation.title ||
+                        "Services";
+                      const customerName = quotation.clientDetails?.name || quotation.clientDetails?.company || "Client";
+                      setEmailTo(quotation.clientDetails?.email || "");
+                      setEmailSubject(`Quotation ${quotation.quotationNumber} (v${quotation.version}) — ${serviceSummary}`);
+                      setEmailMessage(`Dear ${customerName},\n\nPlease find attached your approved quotation ${quotation.quotationNumber} for ${serviceSummary}.`);
                       setEmailAttachPdf(true);
                       setEmailModalOpen((prev) => !prev);
                     }}
@@ -851,12 +990,17 @@ export function QuotationDetail({
               >
                 <Send className="h-4 w-4" aria-hidden /> Record as Sent to Customer
               </button>
-            </div>
+              </div>
+            </details>
           )}
 
           {/* Employee & Admin: Record Customer Response after Sent */}
           {quotation.status === "SENT" && (
-            <div className="space-y-3 rounded-control border border-border bg-surface-2/40 p-4">
+            <details className="rounded-control border border-border bg-surface-2/40 p-4">
+              <summary className="cursor-pointer text-sm font-bold text-fg">
+                More response options (including requested changes)
+              </summary>
+              <div className="mt-3 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-sm font-bold text-fg">Record Customer Decision</p>
@@ -1009,7 +1153,8 @@ export function QuotationDetail({
                     ? "Record Change Request"
                     : "Record Customer Rejection"}
               </button>
-            </div>
+              </div>
+            </details>
           )}
 
           {/* Revision & Deal Closure Shortcuts */}
@@ -1046,8 +1191,10 @@ export function QuotationDetail({
 
       {/* Scope, Deliverables & Commercial Terms */}
       {hasScopeOrTermsDetails && (
-        <section className="rounded-card border border-border bg-surface p-4 sm:p-5 space-y-3">
-          <h3 className="text-sm font-extrabold text-fg">Scope, deliverables &amp; commercial terms</h3>
+        <details className="rounded-card border border-border bg-surface p-4 sm:p-5">
+          <summary className="cursor-pointer text-sm font-extrabold text-fg">
+            Scope, deliverables &amp; commercial terms
+          </summary>
           <dl className="grid gap-4 text-xs sm:grid-cols-2">
             {quotation.scopeOfWork && (
               <div>
@@ -1098,11 +1245,14 @@ export function QuotationDetail({
               </div>
             )}
           </dl>
-        </section>
+        </details>
       )}
 
       {/* Line Items & Pricing Summary */}
-      <section className="overflow-hidden rounded-card border border-border bg-surface">
+      <details className="overflow-hidden rounded-card border border-border bg-surface">
+        <summary className="cursor-pointer px-4 py-3 text-sm font-extrabold text-fg">
+          Line items &amp; pricing · {quotation.lineItems.length} items
+        </summary>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[700px] text-left text-xs">
             <thead className="bg-surface-2 text-[11px] uppercase tracking-wide text-muted">
@@ -1152,7 +1302,7 @@ export function QuotationDetail({
             <dd className="font-num font-extrabold text-fg">{formatPaise(quotation.totals.grandTotalPaise)}</dd>
           </div>
         </dl>
-      </section>
+      </details>
 
       {quotation.internalNotes && isAdmin && (
         <section className="rounded-card border border-warning/30 bg-warning-soft p-4">
@@ -1162,10 +1312,10 @@ export function QuotationDetail({
       )}
 
       {/* PDF Preview */}
-      <section className="rounded-card border border-border bg-surface p-4 sm:p-5">
+      <details className="rounded-card border border-border bg-surface p-4 sm:p-5">
+        <summary className="cursor-pointer text-sm font-extrabold text-fg">PDF preview</summary>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-extrabold text-fg">PDF preview</h3>
             <p className="mt-1 text-xs text-muted">
               Generated on demand from an approved immutable version. No PDF is stored in temporary or public storage.
             </p>
@@ -1215,11 +1365,11 @@ export function QuotationDetail({
             className="mt-4 h-[70vh] w-full rounded-control border border-border"
           />
         )}
-      </section>
+      </details>
 
       {quotation.versions.length > 0 && (
-        <section className="rounded-card border border-border bg-surface p-4 sm:p-5">
-          <h3 className="text-sm font-extrabold text-fg">Immutable version history</h3>
+        <details className="rounded-card border border-border bg-surface p-4 sm:p-5">
+          <summary className="cursor-pointer text-sm font-extrabold text-fg">Immutable version history</summary>
           <ol className="mt-3 divide-y divide-border">
             {[...quotation.versions]
               .sort((a, b) => b.version - a.version)
@@ -1248,12 +1398,12 @@ export function QuotationDetail({
                 </li>
               ))}
           </ol>
-        </section>
+        </details>
       )}
 
       {Boolean(quotation.customerDecisionHistory?.length) && (
-        <section className="rounded-card border border-border bg-surface p-4 sm:p-5">
-          <h3 className="text-sm font-extrabold text-fg">Customer decision history</h3>
+        <details className="rounded-card border border-border bg-surface p-4 sm:p-5">
+          <summary className="cursor-pointer text-sm font-extrabold text-fg">Customer decision history</summary>
           <ol className="mt-3 divide-y divide-border">
             {[...(quotation.customerDecisionHistory ?? [])].reverse().map((decision, idx) => (
               <li key={`${decision.decidedAt}-${idx}`} className="py-3 text-xs first:pt-0 last:pb-0">
@@ -1278,11 +1428,11 @@ export function QuotationDetail({
               </li>
             ))}
           </ol>
-        </section>
+        </details>
       )}
 
-      <section className="rounded-card border border-border bg-surface p-4 sm:p-5">
-        <h3 className="text-sm font-extrabold text-fg">Approval and audit history</h3>
+      <details className="rounded-card border border-border bg-surface p-4 sm:p-5">
+        <summary className="cursor-pointer text-sm font-extrabold text-fg">Approval and audit history</summary>
         {!quotation.history.length ? (
           <p className="mt-3 text-sm text-muted">No history available.</p>
         ) : (
@@ -1303,16 +1453,34 @@ export function QuotationDetail({
             ))}
           </ol>
         )}
-      </section>
+      </details>
 
       {isAdmin && convertOpen && (
         <ConvertToWorkModal
           open={convertOpen}
           onClose={() => setConvertOpen(false)}
           quotation={quotation}
-          onConverted={(result) => {
+          acceptedVersion={acceptedVersion ?? undefined}
+          onConverted={async (result) => {
             setQuotation(result.quotation);
-            setNotice(`Converted ${result.quotation.quotationNumber} to Work Order ${result.work.code ?? result.work.id}.`);
+            const fresh = await getQuotation(result.quotation.id).catch(() => null);
+            if (fresh) setQuotation(fresh);
+            setNotice(`Work Order ${result.work.code ?? result.work.id} created and assigned successfully.`);
+            window.dispatchEvent(new CustomEvent("crm-work-updated", { detail: result }));
+          }}
+        />
+      )}
+      {responseMode && activeSentVersion && (
+        <CustomerResponseModal
+          open
+          onClose={() => setResponseMode(null)}
+          quotation={quotation}
+          version={activeSentVersion.version}
+          audience={isAdmin ? "admin" : "employee"}
+          decision={responseMode}
+          onSaved={(updated) => {
+            setQuotation(updated);
+            setNotice(`Customer ${responseMode === "ACCEPTED" ? "acceptance" : "rejection"} recorded for v${activeSentVersion.version}.`);
           }}
         />
       )}

@@ -86,6 +86,8 @@ export interface CustomerDecisionRecord {
   decidedAt: string;
   recordedByName?: string;
   quotationVersion?: number;
+  negotiationRequired?: boolean;
+  followUpDate?: string;
 }
 
 export interface QuotationLineItemInput {
@@ -114,6 +116,21 @@ export interface QuotationTotals {
   grandTotalPaise: number;
 }
 
+export interface QuotationWorkSummary {
+  id: string;
+  code: string;
+  title: string;
+  service: string;
+  status: string;
+  deadline?: string;
+  progress?: number;
+  employeeId?: string;
+  assignedEmployeeName?: string;
+  assignedEmployeeRole?: string;
+  teamDepartment?: string;
+  canEmployeeOpen?: boolean;
+}
+
 export interface QuotationHistoryEntry {
   id: string;
   action: string;
@@ -138,6 +155,7 @@ export interface QuotationVersion {
   exclusions?: string;
   advancePaymentType?: AdvancePaymentType;
   advancePaymentValue?: number;
+  advancePaymentValueUnit?: "BASIS_POINTS" | "PAISE";
   paymentMilestones?: string;
   lineItems: QuotationLineItem[];
   totals: QuotationTotals;
@@ -153,18 +171,22 @@ export interface QuotationVersion {
   sentAt?: string;
   sentByName?: string;
   sentMethod?: "EMAIL" | "WHATSAPP" | "IN_PERSON" | "OTHER";
+  sentVersion?: number;
   sentReference?: string;
   sentNote?: string;
-  sentVersion?: number;
   rejectionType?: "APPROVAL" | "CUSTOMER";
   rejectionCategory?: string;
   rejectionReason?: string;
   customerDecisionStatus?: CustomerDecisionStatus;
   customerDecisionVerificationStatus?: CustomerDecisionVerificationStatus;
+  customerDecisionVerifiedAt?: string;
+  customerDecisionVerifiedByName?: string;
+  customerDecisionVerificationNote?: string;
   customerDecision?: CustomerDecisionRecord;
   convertedWorkId?: string;
   convertedWorkCode?: string;
   convertedAt?: string;
+  convertedWorkSummary?: QuotationWorkSummary;
   capturedAt?: string;
 }
 
@@ -183,6 +205,7 @@ export interface Quotation extends QuotationVersion {
   internalNotes?: string;
   approvedAt?: string;
   approvedBy?: string;
+  submittedAt?: string;
   sentAt?: string;
   sentBy?: string;
   revisionReason?: string;
@@ -201,6 +224,32 @@ export interface Quotation extends QuotationVersion {
   updatedAt: string;
 }
 
+export function getActiveSentQuotationVersion(quotation: Quotation): QuotationVersion | null {
+  const snapshots = [...(quotation.versions ?? []), quotation]
+    .filter((version) =>
+      version.approvalStatus === "APPROVED" &&
+      Boolean(version.sentAt || version.sentVersion === version.version)
+    )
+    .sort((a, b) => b.version - a.version);
+  const active = snapshots[0];
+  if (!active || active.status !== "SENT" || new Date(active.validUntil).getTime() < Date.now()) return null;
+  if ((quotation.customerDecisionHistory ?? []).some((decision) => decision.quotationVersion === active.version)) {
+    return null;
+  }
+  return active;
+}
+
+export function getAcceptedQuotationVersion(quotation: Quotation): QuotationVersion | null {
+  return [...(quotation.versions ?? []), quotation]
+    .filter((version) =>
+      version.approvalStatus === "APPROVED" &&
+      version.status === "ACCEPTED" &&
+      version.customerDecisionStatus === "ACCEPTED" &&
+      version.customerDecision?.outcome === "ACCEPTED"
+    )
+    .sort((a, b) => b.version - a.version)[0] ?? null;
+}
+
 export interface QuotationDraftInput {
   title?: string;
   scopeOfWork?: string;
@@ -209,6 +258,7 @@ export interface QuotationDraftInput {
   exclusions?: string;
   advancePaymentType?: AdvancePaymentType;
   advancePaymentValue?: number;
+  advancePaymentValueUnit?: "BASIS_POINTS" | "PAISE";
   paymentMilestones?: string;
   followUpId?: string;
   lineItems: QuotationLineItemInput[];
@@ -316,9 +366,12 @@ export async function recordQuotationSent(
 
 export interface CustomerDecisionInput {
   decision: "ACCEPTED" | "REJECTED" | "CHANGES_REQUESTED";
+  version?: number;
   evidenceType?: CustomerDecisionEvidenceType;
   evidenceReference?: string;
   note?: string;
+  decidedAt?: string;
+  negotiationRequired?: boolean;
   requestedAmountPaise?: number;
   requestedChanges?: string;
   followUpDate?: string;
@@ -327,7 +380,7 @@ export interface CustomerDecisionInput {
 
 export async function verifyCustomerDecision(
   id: string,
-  input: { note?: string; evidenceReference?: string },
+  input: { version?: number; note?: string; evidenceReference?: string },
   key: string
 ): Promise<Quotation> {
   return http.post(`/quotations/${encodeURIComponent(id)}/verify-customer-decision`, input, actionOptions(key));
@@ -364,18 +417,22 @@ export function groupQuotationCatalog(dbServices: QuotationCatalogService[]): {
 }
 
 export interface ConvertToWorkInput {
+  version?: number;
   title: string;
   description?: string;
   scope?: string;
   deliverables?: string;
+  estimatedTimeline?: string;
   service?: string;
   priority: Priority;
   startDate?: string;
   deadline: string;
-  employeeId?: string;
+  employeeId: string;
   projectId?: string;
   teamDepartment?: string;
   notes?: string;
+  legacyAdvanceDuePaise?: number;
+  legacyAdvanceReviewNote?: string;
 }
 
 export async function recordCustomerDecision(

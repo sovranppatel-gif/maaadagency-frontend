@@ -121,9 +121,9 @@ function deriveNextBestAction({
   if (approvedToSend) {
     return {
       title: "Approved Quotation Ready to Send",
-      description: `${approvedToSend.quotationNumber} v${approvedToSend.version} is approved by Master Admin. Open it to download PDF and send to the customer.`,
-      ctaLabel: "Open & Send Quote",
-      href: `/employee/quotations/${approvedToSend.id}`,
+      description: `${approvedToSend.quotationNumber} v${approvedToSend.version} is approved by Master Admin. Download the PDF and send it to the customer below.`,
+      ctaLabel: "Send Quotation Below",
+      href: "#quotations",
     };
   }
 
@@ -131,9 +131,9 @@ function deriveNextBestAction({
   if (sentQuote) {
     return {
       title: "Awaiting Customer Decision",
-      description: `${sentQuote.quotationNumber} v${sentQuote.version} was sent to the customer. Record the customer's response once confirmed.`,
-      ctaLabel: "Record Customer Response",
-      href: `/employee/quotations/${sentQuote.id}`,
+      description: `${sentQuote.quotationNumber} v${sentQuote.version} was sent to the customer. Record acceptance, rejection, or schedule follow-up below.`,
+      ctaLabel: "Record Response Below",
+      href: "#quotations",
     };
   }
 
@@ -162,8 +162,8 @@ function deriveNextBestAction({
     return {
       title: "Acceptance Reported — Awaiting Verification",
       description: `${pendingVerify.quotationNumber} acceptance is reported. Master Admin will verify and convert it into a Work Order.`,
-      ctaLabel: "View Quotation",
-      href: `/employee/quotations/${pendingVerify.id}`,
+      ctaLabel: "View Status Below",
+      href: "#quotations",
     };
   }
 

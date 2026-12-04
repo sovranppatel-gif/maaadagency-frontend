@@ -23,3 +23,9 @@ export async function deleteFile(id: string): Promise<boolean> {
   const res = await http.del<{ deleted: boolean }>(`/files/${id}`);
   return Boolean(res?.deleted);
 }
+
+export async function uploadWorkDeliverables(workId: string, files: File[]): Promise<FileRecord[]> {
+  const form = new FormData();
+  files.forEach((file) => form.append("files", file));
+  return http.post<FileRecord[]>(`/files/work/${encodeURIComponent(workId)}`, form);
+}

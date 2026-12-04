@@ -1,4 +1,3 @@
-/* eslint-disable no-undef */
 /* MAAAD Agency CRM — Firebase Cloud Messaging Service Worker (public identifiers only) */
 
 function resolveFirebaseConfigFromUrl() {

@@ -173,6 +173,12 @@ export function EmployeeLeadFollowUpPanel({
   }
 
   useEffect(() => {
+    const onUpdated = () => setRefreshKey((n) => n + 1);
+    window.addEventListener("crm-lead-followups-updated", onUpdated);
+    return () => window.removeEventListener("crm-lead-followups-updated", onUpdated);
+  }, []);
+
+  useEffect(() => {
     let active = true;
     getLeadFollowUps(leadId)
       .then(({ followUps: result, meta: pageMeta }) => {

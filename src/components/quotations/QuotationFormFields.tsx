@@ -36,6 +36,7 @@ export interface QuotationFormState {
   exclusions: string;
   advancePaymentType: AdvancePaymentType;
   advancePaymentInput: string;
+  advancePaymentNeedsUnitReview: boolean;
   paymentMilestones: string;
   validFrom: string;
   validUntil: string;
@@ -93,8 +94,12 @@ export function buildQuotationFormState({
   if (initialQuotation) {
     const advanceType: AdvancePaymentType = initialQuotation.advancePaymentType ?? "NONE";
     const rawAdvance = initialQuotation.advancePaymentValue ?? 0;
+    const expectedUnit = advanceType === "PERCENTAGE" ? "BASIS_POINTS" : advanceType === "FIXED_INR" ? "PAISE" : undefined;
+    const hasSafeUnit = rawAdvance === 0 || advanceType === "NONE" || initialQuotation.advancePaymentValueUnit === expectedUnit;
     const advancePaymentInput =
-      advanceType === "PERCENTAGE"
+      !hasSafeUnit
+        ? ""
+        : advanceType === "PERCENTAGE"
         ? String(Number((rawAdvance / 100).toFixed(2)))
         : advanceType === "FIXED_INR"
           ? (rawAdvance / 100).toFixed(2)
@@ -107,6 +112,7 @@ export function buildQuotationFormState({
       exclusions: initialQuotation.exclusions ?? "",
       advancePaymentType: advanceType,
       advancePaymentInput,
+      advancePaymentNeedsUnitReview: !hasSafeUnit,
       paymentMilestones: initialQuotation.paymentMilestones ?? "",
       validFrom: formatQuotationDateInput(initialQuotation.validFrom) || defaults.validFrom,
       validUntil: formatQuotationDateInput(initialQuotation.validUntil) || defaults.validUntil,
@@ -141,6 +147,7 @@ export function buildQuotationFormState({
     exclusions: "",
     advancePaymentType: "NONE",
     advancePaymentInput: "",
+    advancePaymentNeedsUnitReview: false,
     paymentMilestones: "",
     validFrom: defaults.validFrom,
     validUntil: defaults.validUntil,
@@ -159,6 +166,12 @@ export function buildQuotationDraftPayload(
   state: QuotationFormState,
   options: { requireTitle?: boolean } = {}
 ): { payload: QuotationDraftInput | null; error: string } {
+  if (state.advancePaymentNeedsUnitReview) {
+    return {
+      payload: null,
+      error: "This quotation has a legacy advance with an unknown unit. Choose the correct advance type and re-enter its value before saving.",
+    };
+  }
   const title = state.title.trim();
   if (options.requireTitle && title.length < 2) {
     return { payload: null, error: "Please enter a quotation title (at least 2 characters)." };
@@ -171,9 +184,6 @@ export function buildQuotationDraftPayload(
   }
 
   const lineItems: QuotationLineItemInput[] = [];
-  let subtotalPaise = 0;
-  let discountPaise = 0;
-  let taxPaise = 0;
   let grandTotalPaise = 0;
 
   for (const [index, line] of state.lines.entries()) {
@@ -195,9 +205,6 @@ export function buildQuotationDraftPayload(
     }
     try {
       const calc = calculatePreviewLine({ quantityMilli, unitRatePaise, discountBps, taxRateBps });
-      subtotalPaise += calc.subtotalPaise;
-      discountPaise += calc.discountPaise;
-      taxPaise += calc.taxPaise;
       grandTotalPaise += calc.totalPaise;
     } catch (err) {
       return { payload: null, error: err instanceof Error ? err.message : `Line item ${index + 1} exceeds max total.` };
@@ -242,6 +249,12 @@ export function buildQuotationDraftPayload(
       exclusions: state.exclusions.trim(),
       advancePaymentType: state.advancePaymentType,
       advancePaymentValue,
+      advancePaymentValueUnit:
+        state.advancePaymentType === "PERCENTAGE"
+          ? "BASIS_POINTS"
+          : state.advancePaymentType === "FIXED_INR"
+            ? "PAISE"
+            : undefined,
       paymentMilestones: state.paymentMilestones.trim(),
       lineItems,
       validFrom: new Date(`${state.validFrom}T00:00:00.000Z`).toISOString(),
@@ -319,7 +332,13 @@ export function QuotationFormFields({
   }, [grouped, serviceFilter]);
 
   function updateField<K extends keyof QuotationFormState>(field: K, val: QuotationFormState[K]) {
-    onChange({ ...value, [field]: val });
+    onChange({
+      ...value,
+      [field]: val,
+      ...(field === "advancePaymentType" || field === "advancePaymentInput"
+        ? { advancePaymentNeedsUnitReview: false }
+        : {}),
+    });
   }
 
   function updateLine(index: number, patch: Partial<QuotationEditorLine>) {
@@ -649,6 +668,11 @@ export function QuotationFormFields({
       {/* Commercial Terms & Advance Payment */}
       <div className="grid gap-3 sm:grid-cols-2 rounded-card border border-border bg-surface p-3.5 sm:p-4">
         <p className="text-sm font-bold text-fg sm:col-span-2">Commercial terms &amp; advance</p>
+        {value.advancePaymentNeedsUnitReview && (
+          <p role="alert" className="rounded-control border border-warning/30 bg-warning-soft px-3 py-2 text-xs text-warning sm:col-span-2">
+            This legacy advance has no unit metadata. Confirm its type and re-enter the amount; it will not be silently reinterpreted.
+          </p>
+        )}
         <label className="text-xs font-semibold text-muted">
           Advance payment type
           <select

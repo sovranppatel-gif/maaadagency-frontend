@@ -27,20 +27,25 @@ export function LinkedWorkOrdersPanel({
 
   useEffect(() => {
     let active = true;
-    getWorksPage({ leadId, page: 1, limit: 20 })
-      .then(({ works: rows }) => {
-        if (!active) return;
-        setWorks(rows);
-        setError("");
-      })
-      .catch((reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : "Could not load linked work orders.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const loadWorks = () => {
+      getWorksPage({ leadId, page: 1, limit: 20 })
+        .then(({ works: rows }) => {
+          if (!active) return;
+          setWorks(rows);
+          setError("");
+        })
+        .catch((reason: unknown) => {
+          if (active) setError(reason instanceof Error ? reason.message : "Could not load linked work orders.");
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
+    loadWorks();
+    window.addEventListener("crm-work-updated", loadWorks);
     return () => {
       active = false;
+      window.removeEventListener("crm-work-updated", loadWorks);
     };
   }, [leadId]);
 

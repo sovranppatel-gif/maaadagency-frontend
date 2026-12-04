@@ -177,10 +177,10 @@ export const http = {
 };
 
 /** Builds a query string from a filters object, skipping empty/"All" values. */
-export function toQueryString(params: Record<string, string | number | undefined>): string {
+export function toQueryString(params: Record<string, string | number | boolean | undefined>): string {
   const qs = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
-    if (value === undefined || value === "" || value === "All") continue;
+    if (value === undefined || value === false || value === "" || value === "All") continue;
     qs.set(key, String(value));
   }
   const s = qs.toString();

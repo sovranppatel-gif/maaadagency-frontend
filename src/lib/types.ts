@@ -293,19 +293,98 @@ export interface RevisionRequest {
   requestedAt: string;
 }
 
+export interface WorkProgressHistoryItem {
+  id: string;
+  previousProgress: number;
+  newProgress: number;
+  completedWork?: string;
+  nextPlannedActivity?: string;
+  note?: string;
+  supportingReference?: string;
+  updatedByName?: string;
+  updatedAt: string;
+}
+
+export interface WorkChecklistItem {
+  id: string;
+  title: string;
+  description?: string;
+  required: boolean;
+  completed: boolean;
+  completedByName?: string;
+  completedAt?: string;
+  displayOrder: number;
+}
+
+export interface WorkBlocker {
+  category: string;
+  description: string;
+  expectedResolutionDate?: string;
+  supportingReference?: string;
+  reportedByName?: string;
+  reportedAt?: string;
+  status: "ACTIVE" | "RESOLVED";
+  resolutionNote?: string;
+  resolvedByName?: string;
+  resolvedAt?: string;
+}
+
+export interface WorkDeadlineExtension {
+  id: string;
+  currentDeadline: string;
+  requestedDeadline: string;
+  reason: string;
+  supportingNote?: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  requestedByName?: string;
+  requestedAt: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  reviewNote?: string;
+}
+
+export interface WorkSubmission {
+  id: string;
+  version: number;
+  summary: string;
+  completedDeliverables?: string;
+  remarks?: string;
+  externalLinks: Array<{ label?: string; url: string }>;
+  files: Attachment[];
+  checklistSnapshot: unknown[];
+  progressSnapshot: number;
+  submittedByName?: string;
+  submittedAt: string;
+  reviewStatus: "SUBMITTED" | "CHANGES_REQUESTED" | "APPROVED";
+  feedback?: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+}
+
 export interface Work {
   id: string;
   code?: string;
   leadId?: string;
+  leadCode?: string;
   quotationId?: string;
   quotationNumber?: string;
   quotationVersion?: number;
   acceptedAmountPaise?: number;
   salesEmployeeId?: string;
+  salesEmployeeName?: string;
   clientId: string;
   clientName: string;
+  clientDetails?: {
+    id: string;
+    name: string;
+    company?: string;
+    phone?: string;
+    email?: string;
+  };
   project?: { id: string; name: string; code?: string };
   employeeId?: string;
+  assignedEmployeeName?: string;
+  assignedEmployeeRole?: string;
   teamDepartment?: string;
   title: string;
   description: string;
@@ -318,11 +397,23 @@ export interface Work {
   status: WorkStatus;
   progress: number;
   progressNote?: string;
+  progressUpdatedAt?: string;
+  progressUpdatedByName?: string;
+  progressHistory?: WorkProgressHistoryItem[];
   blockedReason?: string;
   attachments: Attachment[];
   employeeReport?: EmployeeReport;
   revisionHistory: RevisionRequest[];
   activity: ActivityItem[];
+  assignedByName?: string;
+  assignedAt?: string;
+  completedAt?: string;
+  completedByName?: string;
+  checklist?: WorkChecklistItem[];
+  checklistProgressEnabled?: boolean;
+  blocker?: WorkBlocker;
+  deadlineExtensions?: WorkDeadlineExtension[];
+  submissions?: WorkSubmission[];
   createdAt: string;
   updatedAt: string;
 }
@@ -638,6 +729,40 @@ export interface CommunicationSettingsData {
 
 export type PaymentStatus = "UNPAID" | "PARTIALLY_PAID" | "PAID" | "OVERDUE" | "CANCELLED";
 export type PaymentMethod = "UPI" | "BANK_TRANSFER" | "CASH" | "CARD" | "CHEQUE" | "GATEWAY" | "OTHER";
+export type PaymentVerificationStatus = "NONE" | "PENDING_VERIFICATION" | "VERIFIED" | "REJECTED";
+
+export interface PaymentTransactionItem {
+  id: string;
+  entryType?: "PAYMENT" | "REVERSAL";
+  paymentType?: "ADVANCE" | "PARTIAL" | "FINAL";
+  amountPaise: number;
+  paymentDate: string;
+  paymentMethod: PaymentMethod;
+  referenceId?: string;
+  proofName?: string;
+  proofReference?: string;
+  proofAssetId?: string;
+  notes?: string;
+  recordedByName?: string;
+  recordedByRole?: string;
+  verificationStatus: "PENDING_VERIFICATION" | "VERIFIED" | "REJECTED";
+  verifiedByName?: string;
+  verifiedAt?: string;
+  rejectionReason?: string;
+  linkedPromiseId?: string;
+  reversalOfTransactionId?: string;
+  createdAt: string;
+}
+
+export interface PendingPaymentTransaction {
+  paymentId: string;
+  paymentCode: string;
+  workId: string;
+  workCode: string;
+  clientId: string;
+  clientName: string;
+  transaction: PaymentTransactionItem;
+}
 
 export interface PaymentRecordItem {
   id: string;
@@ -660,20 +785,264 @@ export interface PaymentRecordItem {
   paymentMethod: PaymentMethod;
   referenceId?: string;
   status: PaymentStatus;
+  verificationStatus?: PaymentVerificationStatus;
   verifiedByName?: string;
   verifiedAt?: string;
   notes?: string;
+  auditHistory?: Array<{
+    id?: string;
+    action: string;
+    actorName?: string;
+    amountPaise?: number;
+    note?: string;
+    at?: string;
+  }>;
   lastReminderSentAt?: string;
+  transactions?: PaymentTransactionItem[];
   createdAt: string;
+}
+
+export type PromiseStatus = "OPEN" | "FULFILLED" | "PARTIALLY_FULFILLED" | "OVERDUE" | "CANCELLED";
+
+export interface PaymentPromiseItem {
+  id: string;
+  code: string;
+  workId: string;
+  workCode?: string;
+  clientId: string;
+  clientName: string;
+  promisedAmountPaise: number;
+  fulfilledAmountPaise: number;
+  promisedDate: string;
+  customerStatement: string;
+  nextFollowUpDate?: string;
+  remarks?: string;
+  status: PromiseStatus;
+  recordedByName: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  createdAt: string;
+}
+
+export interface WorkPaymentLedger {
+  accessLevel: "ADMIN" | "EXECUTION" | "SALES_READONLY";
+  summary: {
+    totalProjectValuePaise: number;
+    contractValueSource?: string;
+    approvedFinalBillValuePaise?: number | null;
+    contractBillVariancePaise?: number | null;
+    reconciliationRequired?: boolean;
+    totalMilestonesDuePaise: number;
+    verifiedReceivedPaise: number;
+    pendingVerificationPaise: number;
+    pendingAmountPaise: number;
+    scheduledOutstandingPaise?: number;
+    unscheduledRemainingPaise?: number | null;
+    overdueAmountPaise: number;
+    nextDuePayment: {
+      id: string;
+      code: string;
+      paymentMilestone: string;
+      remainingPaise: number;
+      dueDate?: string;
+    } | null;
+    paymentCompletionPercent: number;
+  };
+  milestones: PaymentRecordItem[];
+  promises: PaymentPromiseItem[];
+}
+
+export type BillStatus =
+  | "DRAFT"
+  | "PENDING_APPROVAL"
+  | "CHANGES_REQUESTED"
+  | "APPROVED"
+  | "ISSUED"
+  | "SENT"
+  | "CANCELLED";
+
+export type BillTaxMode = "NONE" | "CGST_SGST" | "IGST";
+
+export interface BillLineItem {
+  id?: string;
+  serviceId?: string;
+  serviceName: string;
+  description?: string;
+  quantityMilli: number;
+  unit: string;
+  unitRatePaise: number;
+  discountBps: number;
+  taxRateBps: number;
+  subtotalPaise?: number;
+  discountPaise?: number;
+  taxPaise?: number;
+  totalPaise?: number;
+}
+
+export interface AgencyBillingSettings {
+  agencyName: string;
+  legalName: string;
+  registeredAddress: string;
+  gstin: string;
+  stateCode: string;
+  billingEmail: string;
+  billingPhone: string;
+  defaultPaymentTerms: string;
+}
+
+export interface FinalBillItem {
+  id: string;
+  code: string;
+  workId: string;
+  workCode?: string;
+  quotationId?: string;
+  quotationNumber?: string;
+  quotationVersion?: number;
+  invoiceNumber?: string;
+  issueDate: string;
+  servicePeriod?: string;
+  paymentTerms?: string;
+  notes?: string;
+  taxMode: BillTaxMode;
+  agencyDetails: AgencyBillingSettings;
+  customerDetails: {
+    name: string;
+    company?: string;
+    billingAddress?: string;
+    gstin?: string;
+    email?: string;
+    phone?: string;
+  };
+  lineItems: BillLineItem[];
+  totals: {
+    subtotalPaise: number;
+    discountPaise: number;
+    taxPaise: number;
+    cgstPaise: number;
+    sgstPaise: number;
+    igstPaise: number;
+    grandTotalPaise: number;
+  };
+  verifiedPaidPaise: number;
+  outstandingBalancePaise: number;
+  paymentStatusLabel: "UNPAID" | "PARTIALLY_PAID" | "FULLY_PAID";
+  paymentReferences: Array<{
+    paymentCode: string;
+    method: string;
+    referenceId: string;
+    amountPaise: number;
+    paymentDate?: string;
+  }>;
+  status: BillStatus;
+  version: number;
+  creditNotes: Array<{
+    id: string;
+    noteNumber: string;
+    amountPaise: number;
+    reason: string;
+    issuedByName: string;
+    issuedAt: string;
+  }>;
+  changeRequestNote?: string;
+  submittedByName?: string;
+  submittedAt?: string;
+  approvedByName?: string;
+  approvedAt?: string;
+  issuedByName?: string;
+  issuedAt?: string;
+  adminAuthorizeSend: boolean;
+  sentByName?: string;
+  sentAt?: string;
+  sentRecipientEmail?: string;
+  history: Array<{
+    id: string;
+    action: string;
+    fromStatus?: string;
+    toStatus?: string;
+    actorName?: string;
+    actorRole?: string;
+    note?: string;
+    timestamp: string;
+  }>;
 }
 
 export interface PaymentSummary {
   totalDuePaise: number;
   totalReceivedPaise: number;
+  totalPendingVerificationPaise: number;
   outstandingPaise: number;
+  overdueAmountPaise: number;
   overdueCount: number;
   unpaidCount: number;
   paidCount: number;
+}
+
+export type PaymentDashboardStatus =
+  | "UNPAID"
+  | "PARTIALLY_PAID"
+  | "FULLY_PAID"
+  | "OVERDUE"
+  | "PENDING_VERIFICATION"
+  | "NEEDS_RECONCILIATION";
+
+export interface PaymentDashboardAccount {
+  workId: string;
+  workCode: string;
+  title: string;
+  clientId: string;
+  clientName: string;
+  projectId: string;
+  projectName: string;
+  quotationId: string;
+  quotationNumber: string;
+  quotationVersion: number | null;
+  workStatus: WorkStatus;
+  contractValuePaise: number;
+  contractValueSource: string;
+  approvedFinalBillValuePaise: number | null;
+  finalBillId: string;
+  finalBillCode: string;
+  finalBillStatus: string;
+  scheduledDuesPaise: number;
+  verifiedReceivedPaise: number;
+  pendingVerificationPaise: number;
+  outstandingBalancePaise: number;
+  overdueAmountPaise: number;
+  nextPaymentDate: string | null;
+  paymentProgressPercent: number;
+  paymentStatus: PaymentDashboardStatus;
+  hasPendingVerification: boolean;
+  isOverdue: boolean;
+  reconciliationRequired: boolean;
+  reconciliationReasons: string[];
+  activityDates: string[];
+  createdAt: string;
+  milestoneIds: string[];
+}
+
+export interface PaymentDashboardData {
+  summary: {
+    scope: "ALL_WORK_ORDERS";
+    totalContractValuePaise: number;
+    totalScheduledDuesPaise: number;
+    totalVerifiedCollectionsPaise: number;
+    totalOutstandingBalancePaise: number;
+    totalOverduePaise: number;
+    totalPendingVerificationPaise: number;
+    currentMonthCollectionsPaise: number;
+  };
+  monthlyCollections: Array<{ month: number; label: string; amountPaise: number }>;
+  collectionYear: number;
+  clients: Array<{ id: string; name: string }>;
+  items: PaymentDashboardAccount[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    filtered: boolean;
+    totalWorkOrders: number;
+  };
 }
 
 export interface ChatParticipantSummary {

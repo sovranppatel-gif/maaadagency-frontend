@@ -211,7 +211,7 @@ export function QuotationEditor({
       }}
       className="space-y-5"
     >
-      {!initialQuotation && (
+      {!initialQuotation && !onCancel && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href={quotePath}
@@ -222,7 +222,7 @@ export function QuotationEditor({
         </div>
       )}
 
-      {!initialQuotation && (
+      {!initialQuotation && !onCancel && (
         <section className="rounded-card border border-border bg-surface p-4 sm:p-5">
           <h2 className="text-sm font-extrabold text-fg">Lead &amp; client details</h2>
           {loadingRefs ? (

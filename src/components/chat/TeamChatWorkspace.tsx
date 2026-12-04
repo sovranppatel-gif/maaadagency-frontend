@@ -77,29 +77,33 @@ export function TeamChatWorkspace({
   }, []);
 
   useEffect(() => {
-    void loadConversations();
+    const timer = window.setTimeout(() => {
+      void loadConversations();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [loadConversations]);
 
   // Subscribe to selected room messages (Firestore primary, REST polling fallback)
   useEffect(() => {
-    if (!selectedConversation) {
-      setMessages([]);
+    const convId = selectedConversation?.id;
+    const roomKey = selectedConversation?.roomKey;
+    const hasUnread = Boolean(selectedConversation && selectedConversation.unreadCount > 0);
+    if (!convId || !roomKey) {
       return;
     }
 
     let cancelled = false;
     let unsubFirestore = () => {};
     let pollTimer: number | null = null;
-    const convId = selectedConversation.id;
-    const roomKey = selectedConversation.roomKey;
 
     async function loadRestMessages(showSpinner: boolean) {
+      if (!convId) return;
       if (showSpinner) setLoadingMessages(true);
       try {
         const list = await listChatMessages(convId);
         if (!cancelled) {
           setMessages(list);
-          if (selectedConversation && selectedConversation.unreadCount > 0) {
+          if (hasUnread) {
             void markChatConversationRead(convId)
               .then((updated) => {
                 if (!cancelled) {
@@ -145,7 +149,7 @@ export function TeamChatWorkspace({
       unsubFirestore();
       if (pollTimer) window.clearInterval(pollTimer);
     };
-  }, [selectedConversation?.id, selectedConversation?.roomKey, loadConversations]);
+  }, [selectedConversation, loadConversations]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
