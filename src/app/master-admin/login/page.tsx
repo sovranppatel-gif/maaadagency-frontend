@@ -11,7 +11,7 @@ export default function LoginPage() {
   const { user, loading, login } = useAuth();
   const router = useRouter();
 
-  const [email, setEmail] = useState("admin@maaadagency.com");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -108,10 +108,6 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-neutral-500">
-          Seeded login: <span className="text-neutral-400">admin@maaadagency.com</span> /{" "}
-          <span className="text-neutral-400">Admin@12345</span>
-        </p>
       </div>
     </div>
   );

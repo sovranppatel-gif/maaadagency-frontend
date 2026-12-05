@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { FilePlus2, Search, ShieldCheck, TriangleAlert } from "lucide-react";
 import { EmployeePagination } from "@/components/employee/EmployeePagination";
 import { EmptyState } from "@/components/master-admin/ui/EmptyState";
@@ -48,20 +49,24 @@ function rowHref(audience: "admin" | "employee", quote: Quotation) {
 }
 
 export function QuotationList({ audience }: { audience: "admin" | "employee" }) {
+  const searchParams = useSearchParams();
+  const isAdmin = audience === "admin";
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<QuotationStatus | "All">("All");
+  const [status, setStatus] = useState<QuotationStatus | "All">(() => {
+    const value = searchParams.get("status");
+    return value && statuses.includes(value as QuotationStatus) ? value as QuotationStatus : "All";
+  });
+  const awaitingWorkAssignment = isAdmin && searchParams.get("awaitingWorkAssignment") === "true";
   const [expiringOnly, setExpiringOnly] = useState(false);
   const [expiringSoon, setExpiringSoon] = useState(0);
   const [expired, setExpired] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const pageSize = 20;
-  const isAdmin = audience === "admin";
-
   useEffect(() => {
     let active = true;
     Promise.all([
@@ -71,6 +76,7 @@ export function QuotationList({ audience }: { audience: "admin" | "employee" }) 
         search: search.trim(),
         status: expiringOnly ? "SENT" : status,
         expiringOnly: expiringOnly ? "true" : undefined,
+        awaitingWorkAssignment: awaitingWorkAssignment ? "true" : undefined,
       }),
       getQuotationSummary(),
     ])
@@ -92,7 +98,7 @@ export function QuotationList({ audience }: { audience: "admin" | "employee" }) 
     return () => {
       active = false;
     };
-  }, [page, search, status, expiringOnly]);
+  }, [page, search, status, expiringOnly, awaitingWorkAssignment]);
 
   function changeFilter(update: () => void) {
     setPage(1);
@@ -105,7 +111,9 @@ export function QuotationList({ audience }: { audience: "admin" | "employee" }) 
       <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm text-muted">
-            Search, review, send, and track quotation versions independently of lead and work status.
+            {awaitingWorkAssignment
+              ? "Accepted quotations awaiting work assignment."
+              : "Search, review, send, and track quotation versions independently of lead and work status."}
           </p>
         </div>
         <Link

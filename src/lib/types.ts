@@ -887,6 +887,7 @@ export interface AgencyBillingSettings {
   stateCode: string;
   billingEmail: string;
   billingPhone: string;
+  logoAssetId?: string;
   defaultPaymentTerms: string;
 }
 

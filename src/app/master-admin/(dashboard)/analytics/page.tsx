@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Card, CardHeader } from "@/components/master-admin/ui/Card";
 import { StatCard } from "@/components/master-admin/StatCard";
 import { BarChart } from "@/components/master-admin/charts/BarChart";
@@ -31,14 +32,33 @@ export default function AnalyticsPage() {
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [weekly, setWeekly] = useState<WeeklyWhatsAppDatum[]>([]);
   const [whatsappChats, setWhatsappChats] = useState(0);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    getAnalytics().then(setData).catch(() => setData(null));
-    getWhatsAppWeeklyAnalytics().then(setWeekly).catch(() => setWeekly([]));
-    getDashboardSummary()
-      .then((s) => setWhatsappChats(s.whatsappChats))
-      .catch(() => setWhatsappChats(0));
-  }, []);
+    let active = true;
+    Promise.all([
+      getAnalytics({ from: from || undefined, to: to || undefined }),
+      getWhatsAppWeeklyAnalytics(),
+      getDashboardSummary(),
+    ])
+      .then(([analytics, whatsapp, dashboard]) => {
+        if (!active) return;
+        setData(analytics);
+        setWeekly(whatsapp);
+        setWhatsappChats(dashboard.whatsappChats);
+        setError("");
+      })
+      .catch((reason: unknown) => {
+        if (active) setError(reason instanceof Error ? reason.message : "Could not load analytics.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [from, to]);
 
   const leadsByService = data?.leadsByService ?? [];
   const leadsBySource = (data?.leadsBySource ?? []).map((d) => ({ ...d, color: sourceColors[d.label] || "#999" }));
@@ -51,15 +71,41 @@ export default function AnalyticsPage() {
   const monthlyLeads = data?.monthlyLeads ?? [];
   const monthlyCompleted = data?.monthlyCompleted ?? [];
   const totals = data?.totals;
+  const financial = data?.financial;
 
   return (
     <div className="space-y-6">
+      {error && <p role="alert" className="rounded-control border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>}
+      <Card className="flex flex-wrap items-end justify-between gap-4">
+        <div><h2 className="text-sm font-bold">Analytics period</h2><p className="mt-1 text-xs text-muted">Operational trends are filtered by creation/completion date; balances are current snapshots.</p></div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-xs font-semibold text-muted">From<input type="date" value={from} onChange={(event) => { setLoading(true); setFrom(event.target.value); }} className="mt-1 block rounded-control border border-border bg-surface px-3 py-2 text-sm text-fg" /></label>
+          <label className="text-xs font-semibold text-muted">To<input type="date" value={to} onChange={(event) => { setLoading(true); setTo(event.target.value); }} className="mt-1 block rounded-control border border-border bg-surface px-3 py-2 text-sm text-fg" /></label>
+          <Link href="/master-admin/reports" className="rounded-control border border-border px-3 py-2 text-sm font-semibold hover:bg-surface-2">Reports center</Link>
+        </div>
+      </Card>
+      {loading && !data && <p className="text-sm text-muted">Loading analytics…</p>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard icon={Inbox} label="Total Leads" value={totals?.totalLeads ?? 0} tone="red" index={0} />
         <StatCard icon={TrendingUp} label="Conversion Rate" value={totals ? `${totals.conversionRate}%` : "—"} index={1} />
         <StatCard icon={Users} label="Avg. Completion Time" value={totals ? `${totals.avgCompletionDays} days` : "—"} index={2} />
         <StatCard icon={Building2} label="Total Clients" value={totals?.totalClients ?? 0} index={3} />
       </div>
+
+      <Card>
+        <CardHeader title="Financial performance" subtitle={`${financial?.periodFrom || "Beginning"} to ${financial?.periodTo || "Today"} · paise-based verified transactions`} />
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-control bg-surface-2 p-4"><p className="text-lg font-bold">{formatINR(financial?.invoicedValueInRangePaise || 0)}</p><p className="mt-1 text-xs text-muted">Invoices issued in period ({financial?.invoicesIssuedInRange || 0})</p></div>
+          <div className="rounded-control bg-surface-2 p-4"><p className="text-lg font-bold text-success">{formatINR(financial?.netCollectionsInRangePaise || 0)}</p><p className="mt-1 text-xs text-muted">Net verified collections in period</p></div>
+          <div className="rounded-control bg-surface-2 p-4"><p className="text-lg font-bold">{formatINR(financial?.currentInvoiceOutstandingPaise || 0)}</p><p className="mt-1 text-xs text-muted">Current issued-invoice outstanding</p></div>
+          <div className="rounded-control bg-surface-2 p-4"><p className="text-lg font-bold text-danger">{formatINR(financial?.overdueScheduledPaise || 0)}</p><p className="mt-1 text-xs text-muted">Overdue scheduled dues</p></div>
+          <div className="rounded-control bg-surface-2 p-4"><p className="text-lg font-bold text-warning">{formatINR(financial?.pendingVerificationPaise || 0)}</p><p className="mt-1 text-xs text-muted">Pending verification (not received)</p></div>
+          <div className="rounded-control bg-surface-2 p-4"><p className="text-lg font-bold">{formatINR(financial?.quotationPipelinePaise || 0)}</p><p className="mt-1 text-xs text-muted">Quotation pipeline</p></div>
+          <div className="rounded-control bg-surface-2 p-4"><p className="text-lg font-bold">{formatINR(financial?.acceptedQuotationValuePaise || 0)}</p><p className="mt-1 text-xs text-muted">Accepted quotation value</p></div>
+          <div className="rounded-control bg-surface-2 p-4"><p className="text-lg font-bold">{financial?.duePromiseCount || 0} · {formatINR(financial?.duePromiseAmountPaise || 0)}</p><p className="mt-1 text-xs text-muted">Promise follow-ups in period (not collections)</p></div>
+        </div>
+        {!financial?.profitabilityAvailable && <p className="mt-3 text-xs text-muted">Profitability is not calculated because project cost data is not available in the CRM.</p>}
+      </Card>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
@@ -100,4 +146,8 @@ export default function AnalyticsPage() {
       </div>
     </div>
   );
+}
+
+function formatINR(paise: number) {
+  return `₹${(Number(paise || 0) / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 }

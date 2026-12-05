@@ -13,6 +13,8 @@ export interface WorkFilters {
   limit?: number;
   sort?: string;
   upcomingOnly?: "true" | "false";
+  deadlineExtensionStatus?: "PENDING" | "APPROVED" | "REJECTED";
+  blockerStatus?: "ACTIVE" | "RESOLVED";
 }
 
 export interface WorkStats {

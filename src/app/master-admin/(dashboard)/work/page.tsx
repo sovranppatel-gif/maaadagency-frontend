@@ -32,12 +32,21 @@ function WorkPageInner() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<WorkStatus | "All">((searchParams.get("status") as WorkStatus) || "All");
+  const [deadlineExtensionStatus] = useState<"PENDING" | "">(
+    searchParams.get("deadlineExtensionStatus") === "PENDING" ? "PENDING" : ""
+  );
+  const [blockerStatus] = useState<"ACTIVE" | "">(
+    searchParams.get("blockerStatus") === "ACTIVE" ? "ACTIVE" : ""
+  );
   const [assignTarget, setAssignTarget] = useState<Work | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const { push } = useToast();
   const { employeeById } = useDirectory();
 
-  const filters: WorkFilters = useMemo(() => ({ search, status }), [search, status]);
+  const filters: WorkFilters = useMemo(
+    () => ({ search, status, deadlineExtensionStatus: deadlineExtensionStatus || undefined, blockerStatus: blockerStatus || undefined }),
+    [search, status, deadlineExtensionStatus, blockerStatus]
+  );
 
   useEffect(() => {
     let active = true;
@@ -99,6 +108,11 @@ function WorkPageInner() {
           );
         })}
       </div>
+      {(deadlineExtensionStatus || blockerStatus) && (
+        <p className="rounded-xl border border-accent/20 bg-accent-soft px-4 py-2 text-sm text-accent">
+          Dashboard filter: {deadlineExtensionStatus ? "Pending deadline extensions" : "Active work blockers"}
+        </p>
+      )}
 
       <Card padded={false} className="p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-2.5">

@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { CalendarClock, Clock3, Download, Loader2, MessageSquare, ShieldAlert, Users } from "lucide-react";
-import { CALL_RESPONSE_OPTIONS, getFollowUpReport, type FollowUpReport } from "@/lib/api/followUps";
+import Link from "next/link";
+import { CALL_RESPONSE_OPTIONS, getFollowUpReport, getFollowUpsPage, type FollowUpReport, type LeadFollowUp } from "@/lib/api/followUps";
 import { ExportLeadsModal } from "@/components/leads/ExportLeadsModal";
 import { useDirectory } from "@/lib/directory";
 import { useToast } from "@/components/master-admin/ui/ToastProvider";
@@ -27,13 +29,23 @@ function ReportMetric({ label, value, icon: Icon, tone = "neutral" }: {
   );
 }
 
-export default function MasterAdminFollowUpsPage() {
+function MasterAdminFollowUpsPageContent() {
+  const searchParams = useSearchParams();
+  const overdueFilter = searchParams.get("bucket") === "overdue";
   const { employees } = useDirectory();
   const { push } = useToast();
   const [report, setReport] = useState<FollowUpReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
+  const [overdueItems, setOverdueItems] = useState<LeadFollowUp[]>([]);
+
+  useEffect(() => {
+    if (!overdueFilter) return;
+    getFollowUpsPage({ bucket: "overdue", page: 1, limit: 10 })
+      .then((result) => setOverdueItems(result.followUps))
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load overdue follow-ups."));
+  }, [overdueFilter]);
 
   useEffect(() => {
     let active = true;
@@ -70,6 +82,28 @@ export default function MasterAdminFollowUpsPage() {
           Export Follow-up Leads
         </button>
       </section>
+
+      {overdueFilter && (
+        <section className="rounded-card border border-danger/25 bg-surface p-4">
+          <h2 className="text-sm font-bold text-fg">Overdue follow-ups</h2>
+          <p className="mt-1 text-xs text-muted">Latest overdue follow-up records from the existing follow-up queue.</p>
+          {overdueItems.length === 0 ? (
+            <p className="mt-3 text-sm text-muted">No overdue follow-ups found.</p>
+          ) : (
+            <div className="mt-3 divide-y divide-border">
+              {overdueItems.map((item) => (
+                <Link key={item.id} href={`/master-admin/leads/${item.leadId}`} className="flex flex-wrap items-center justify-between gap-2 py-2.5 hover:text-accent">
+                  <span>
+                    <span className="block text-sm font-semibold">{item.lead?.clientName || "Lead"}</span>
+                    <span className="block text-xs text-muted">{item.lead?.requirement || "Requirement not available"}</span>
+                  </span>
+                  <span className="text-xs text-danger">{item.nextFollowUpAt ? new Date(item.nextFollowUpAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) : "Date unavailable"}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <ReportMetric label="Leads never contacted" value={report.leadsNeverContacted} icon={Users} />
@@ -152,5 +186,13 @@ export default function MasterAdminFollowUpsPage() {
         onError={(msg) => push({ kind: "error", title: msg })}
       />
     </div>
+  );
+}
+
+export default function MasterAdminFollowUpsPage() {
+  return (
+    <Suspense fallback={<div className="py-20 text-center text-sm text-muted">Loading follow-ups…</div>}>
+      <MasterAdminFollowUpsPageContent />
+    </Suspense>
   );
 }

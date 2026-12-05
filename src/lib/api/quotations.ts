@@ -300,6 +300,7 @@ export async function getQuotationsPage(filters: {
   status?: QuotationStatus | "All";
   leadId?: string;
   expiringOnly?: "true" | "false";
+  awaitingWorkAssignment?: "true" | "false";
 } = {}): Promise<{ quotations: Quotation[]; meta: QuotationMeta }> {
   const response = await http.get<{ data: Quotation[]; meta: QuotationMeta }>(
     `/quotations${toQueryString(filters)}`,

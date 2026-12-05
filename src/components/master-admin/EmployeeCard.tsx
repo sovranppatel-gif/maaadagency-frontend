@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Mail, Phone, UserPlus, Pencil, UserX, UserCheck } from "lucide-react";
+import { Mail, Phone, Pencil, UserX, UserCheck } from "lucide-react";
 import type { Employee } from "@/lib/types";
 import { Avatar } from "./ui/Avatar";
 import { StatusBadge } from "./ui/StatusBadge";
@@ -9,13 +9,11 @@ import { RowMenu } from "./ui/RowMenu";
 
 export function EmployeeCard({
   employee,
-  onAssign,
   onEdit,
   onToggleStatus,
   index = 0,
 }: {
   employee: Employee;
-  onAssign?: (e: Employee) => void;
   onEdit?: (e: Employee) => void;
   onToggleStatus?: (e: Employee) => void;
   index?: number;
@@ -46,7 +44,6 @@ export function EmployeeCard({
         </div>
         <RowMenu
           actions={[
-            { label: "Assign Work", icon: UserPlus, onClick: () => onAssign?.(employee) },
             { label: "Edit Profile", icon: Pencil, onClick: () => onEdit?.(employee) },
             {
               label: isActive ? "Deactivate" : "Activate",

@@ -54,13 +54,17 @@ export const adminNavItems: AdminNavItem[] = [
   { label: "Customer Visits", href: "/master-admin/visits", icon: MapPin, group: "Pipeline", keywords: "site meetings schedule calendar visits" },
   { label: "Quotations", href: "/master-admin/quotations", icon: FileText, group: "Pipeline", keywords: "quotes pricing approval pdf" },
   { label: "Payments", href: "/master-admin/payments", icon: IndianRupee, group: "Pipeline", roles: ["MASTER_ADMIN"], keywords: "invoices billing advances due" },
+  { label: "Invoices", href: "/master-admin/invoices", icon: FileText, group: "Pipeline", roles: ["MASTER_ADMIN"], keywords: "final bills tax billing credit notes" },
+  { label: "Receipts", href: "/master-admin/receipts", icon: IndianRupee, group: "Pipeline", roles: ["MASTER_ADMIN"], keywords: "payment receipt reversal" },
   { label: "Clients", href: "/master-admin/clients", icon: Building2, group: "Directory", keywords: "customers companies" },
+  { label: "Client Finances", href: "/master-admin/client-finances", icon: IndianRupee, group: "Directory", roles: ["MASTER_ADMIN"], keywords: "balances dues statements account" },
   { label: "Projects", href: "/master-admin/projects", icon: FolderKanban, group: "Directory" },
   { label: "Employees", href: "/master-admin/employees", icon: Users, group: "Directory", roles: ["MASTER_ADMIN", "ADMIN"], keywords: "team staff" },
   { label: "Services", href: "/master-admin/services", icon: Layers, group: "Directory" },
   { label: "Team Chat", href: "/master-admin/chat", icon: MessageSquare, group: "Workspace", keywords: "firestore messages internal rooms" },
   { label: "Communications", href: "/master-admin/communications", icon: Mail, group: "Workspace", roles: ["MASTER_ADMIN"], keywords: "email automation templates smtp resend fcm" },
   { label: "Files & Reports", href: "/master-admin/files", icon: FileText, group: "Workspace", keywords: "uploads documents" },
+  { label: "Reports Center", href: "/master-admin/reports", icon: FileSpreadsheet, group: "Workspace", roles: ["MASTER_ADMIN"], keywords: "exports financial sales performance" },
   { label: "Notifications", href: "/master-admin/notifications", icon: Bell, group: "Workspace", keywords: "alerts" },
   { label: "Settings", href: "/master-admin/settings", icon: Settings, group: "Workspace", roles: ["MASTER_ADMIN"], keywords: "config whatsapp ai" },
 ];
@@ -86,6 +90,8 @@ export function isNavActive(item: AdminNavItem, pathname: string): boolean {
 export function getPageTitle(pathname: string): string {
   if (pathname === "/master-admin") return "Dashboard";
   if (pathname === "/master-admin/leads/import-export") return "Excel Import / Export";
+  if (pathname.startsWith("/master-admin/invoices/")) return "Invoice Details";
+  if (pathname.startsWith("/master-admin/client-finances/")) return "Client Account";
   if (pathname.includes("/leads/")) return "Lead Details";
   if (pathname.includes("/work/")) return "Work Details";
   if (pathname.includes("/employees/")) return "Employee Profile";

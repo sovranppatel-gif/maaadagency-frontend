@@ -5,7 +5,7 @@ import type {
   EmailJobRecord,
   FinalBillItem,
 } from "@/lib/types";
-import { http } from "../http";
+import { http, toQueryString } from "../http";
 
 export interface WorkFinalBillResponse {
   accessLevel: "ADMIN" | "EXECUTION" | "SALES_READONLY";
@@ -44,6 +44,82 @@ export interface WorkFinalBillResponse {
   } | null;
 }
 
+export interface InvoiceListItem extends FinalBillItem {
+  clientName: string;
+  creditNotesPaise: number;
+  adjustedTotalPaise: number;
+  overdueAmountPaise: number;
+  workMissing?: boolean;
+}
+
+export interface InvoiceSummary {
+  totalInvoices: number;
+  pendingApproval: number;
+  issuedInvoices: number;
+  invoiceValuePaise: number;
+  verifiedPaidPaise: number;
+  outstandingBalancePaise: number;
+}
+
+export interface InvoiceDetailResponse {
+  invoice: InvoiceListItem;
+  work: {
+    code: string;
+    title: string;
+    service: string;
+    status: string;
+    deadline?: string;
+  } | null;
+  client: {
+    name: string;
+    company?: string;
+    email?: string;
+    phone?: string;
+  } | null;
+  quotation: { quotationNumber: string; version: number; status: string } | null;
+  paymentHistory: Array<{
+    id: string;
+    code: string;
+    milestone: string;
+    amountDuePaise: number;
+    dueDate?: string;
+    transactions: Array<{
+      id: string;
+      entryType: "PAYMENT" | "REVERSAL";
+      amountPaise: number;
+      paymentDate?: string;
+      paymentMethod: string;
+      referenceId?: string;
+      verificationStatus: string;
+      verifiedByName?: string;
+      verifiedAt?: string;
+      notes?: string;
+    }>;
+    auditHistory: Array<{ action: string; actorName?: string; note?: string; at?: string }>;
+  }>;
+}
+
+export async function listFinalBills(filters: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  clientId?: string;
+  status?: string;
+  paymentStatus?: string;
+  from?: string;
+  to?: string;
+} = {}): Promise<{ items: InvoiceListItem[]; summary: InvoiceSummary; meta: { page: number; limit: number; total: number; totalPages: number } }> {
+  const res = await http.get<{
+    data: { items: InvoiceListItem[]; summary: InvoiceSummary };
+    meta: { page: number; limit: number; total: number; totalPages: number };
+  }>(`/bills${toQueryString(filters)}`, { withMeta: true, cache: "no-store" });
+  return { ...res.data, meta: res.meta };
+}
+
+export async function getFinalBill(id: string): Promise<InvoiceDetailResponse> {
+  return http.get<InvoiceDetailResponse>(`/bills/${encodeURIComponent(id)}`, { cache: "no-store" });
+}
+
 export async function getAgencyBillingSettings(): Promise<{
   settings: AgencyBillingSettings;
   missingTaxFields: string[];
@@ -55,6 +131,14 @@ export async function updateAgencyBillingSettings(
   payload: Partial<AgencyBillingSettings>
 ): Promise<{ settings: AgencyBillingSettings; missingTaxFields: string[] }> {
   return http.patch("/bills/billing-settings", payload);
+}
+
+export async function uploadAgencyBillingLogo(
+  file: File
+): Promise<{ settings: AgencyBillingSettings; missingTaxFields: string[] }> {
+  const form = new FormData();
+  form.append("logo", file);
+  return http.post("/bills/billing-logo", form);
 }
 
 export async function getWorkFinalBill(workId: string): Promise<WorkFinalBillResponse> {

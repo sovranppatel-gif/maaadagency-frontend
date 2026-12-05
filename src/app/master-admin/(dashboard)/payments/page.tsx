@@ -1,7 +1,8 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -107,9 +108,14 @@ function paymentProgressColor(status: PaymentDashboardStatus) {
   return "bg-accent";
 }
 
-export default function MasterAdminPaymentsPage() {
+function MasterAdminPaymentsPageContent() {
+  const searchParams = useSearchParams();
   const [dashboard, setDashboard] = useState<PaymentDashboardData | null>(null);
-  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [filters, setFilters] = useState(() => ({
+    ...DEFAULT_FILTERS,
+    pendingVerificationOnly: searchParams.get("pendingVerificationOnly") === "true",
+    overdueOnly: searchParams.get("overdueOnly") === "true",
+  }));
   const [page, setPage] = useState(1);
   const [year, setYear] = useState(new Date().getUTCFullYear());
   const [loading, setLoading] = useState(true);
@@ -1132,5 +1138,13 @@ function MobileAccountCard({
         <button type="button" onClick={() => onOpen(row, "record")} className="rounded-control bg-accent px-3 py-2 text-xs font-bold text-accent-fg">Record</button>
       </div>
     </article>
+  );
+}
+
+export default function MasterAdminPaymentsPage() {
+  return (
+    <Suspense fallback={<div className="py-20 text-center text-sm text-muted">Loading payments…</div>}>
+      <MasterAdminPaymentsPageContent />
+    </Suspense>
   );
 }

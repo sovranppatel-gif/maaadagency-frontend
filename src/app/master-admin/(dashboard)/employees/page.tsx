@@ -5,7 +5,6 @@ import { Plus, Search, Users, UserCheck, Clock3, UserMinus, ChevronLeft, Chevron
 import { StatCard } from "@/components/master-admin/StatCard";
 import { EmployeeCard } from "@/components/master-admin/EmployeeCard";
 import { EmployeeFormModal } from "@/components/master-admin/EmployeeFormModal";
-import { AssignmentModal } from "@/components/master-admin/AssignmentModal";
 import { Card } from "@/components/master-admin/ui/Card";
 import { useToast } from "@/components/master-admin/ui/ToastProvider";
 import { useAuth } from "@/lib/auth-context";
@@ -36,7 +35,6 @@ export default function EmployeesPage() {
   const [version, setVersion] = useState(0);
   const [addOpen, setAddOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Employee | null>(null);
-  const [assignTarget, setAssignTarget] = useState<Employee | null>(null);
   const { push } = useToast();
   const canManage = user?.role === "MASTER_ADMIN" || user?.role === "ADMIN";
 
@@ -194,7 +192,6 @@ export default function EmployeesPage() {
                 key={employee.id}
                 employee={employee}
                 index={index}
-                onAssign={setAssignTarget}
                 onEdit={setEditTarget}
                 onToggleStatus={toggleStatus}
               />
@@ -236,15 +233,6 @@ export default function EmployeesPage() {
           onSave={(data) => saveEmployee(editTarget, data)}
         />
       )}
-      <AssignmentModal
-        open={!!assignTarget}
-        onClose={() => setAssignTarget(null)}
-        title="Assign New Work"
-        description={assignTarget ? `Create work assigned directly to ${assignTarget.name}.` : undefined}
-        onAssign={async () => {
-          push({ kind: "info", title: "Use Work Management", description: "Create work from the Work Management page and select this employee." });
-        }}
-      />
     </div>
   );
 }

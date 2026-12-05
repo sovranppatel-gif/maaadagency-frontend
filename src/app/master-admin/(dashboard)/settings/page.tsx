@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -19,17 +19,21 @@ import {
   WifiOff,
   Loader2,
   Check,
+  IndianRupee,
 } from "lucide-react";
 import { Card, CardHeader } from "@/components/master-admin/ui/Card";
 import { useToast } from "@/components/master-admin/ui/ToastProvider";
 import { getWhatsAppConfig, saveWhatsAppConfig, testWhatsAppConnection } from "@/lib/api/settings";
 import type { WhatsAppApiConfig } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { getAgencyBillingSettings, updateAgencyBillingSettings, uploadAgencyBillingLogo } from "@/lib/api/bills";
+import type { AgencyBillingSettings } from "@/lib/types";
 
 const sections = [
   { id: "general", label: "General Settings", icon: SlidersHorizontal },
   { id: "whatsapp", label: "WhatsApp API", icon: MessageCircle },
   { id: "communications", label: "Firebase & Email", icon: Mail },
+  { id: "billing", label: "Invoice & Tax", icon: IndianRupee },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "employees", label: "Employees", icon: Users },
   { id: "leads", label: "Lead Settings", icon: Inbox },
@@ -242,6 +246,96 @@ function Placeholder({ label }: { label: string }) {
   );
 }
 
+function BillingSettings() {
+  const [settings, setSettings] = useState<AgencyBillingSettings | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const logoInput = useRef<HTMLInputElement>(null);
+  const { push } = useToast();
+
+  useEffect(() => {
+    getAgencyBillingSettings()
+      .then(({ settings: loaded }) => setSettings(loaded))
+      .catch((error) => push({
+        kind: "error",
+        title: "Could not load billing settings",
+        description: error instanceof Error ? error.message : "Please try again.",
+      }));
+  }, [push]);
+
+  async function save() {
+    if (!settings) return;
+    setSaving(true);
+    try {
+      const saved = await updateAgencyBillingSettings(settings);
+      setSettings(saved.settings);
+      push({ kind: "success", title: "Billing settings saved", description: "New invoices will use these saved legal and payment details." });
+    } catch (error) {
+      push({ kind: "error", title: "Could not save billing settings", description: error instanceof Error ? error.message : "Please try again." });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function uploadLogo(file?: File) {
+    if (!file) return;
+    if (!["image/png", "image/jpeg"].includes(file.type)) {
+      push({ kind: "error", title: "Unsupported logo format", description: "Choose a PNG or JPEG image." });
+      if (logoInput.current) logoInput.current.value = "";
+      return;
+    }
+    setUploadingLogo(true);
+    try {
+      const saved = await uploadAgencyBillingLogo(file);
+      setSettings(saved.settings);
+      push({ kind: "success", title: "Billing logo uploaded", description: "The configured image will appear on new invoices and receipts." });
+    } catch (error) {
+      push({ kind: "error", title: "Could not upload billing logo", description: error instanceof Error ? error.message : "Please try again." });
+    } finally {
+      setUploadingLogo(false);
+      if (logoInput.current) logoInput.current.value = "";
+    }
+  }
+
+  if (!settings) return <p className="py-8 text-center text-sm text-neutral-400">Loading billing settings…</p>;
+
+  const fields: Array<{ key: keyof AgencyBillingSettings; label: string; multiline?: boolean }> = [
+    { key: "legalName", label: "Legal business name" },
+    { key: "registeredAddress", label: "Registered billing address", multiline: true },
+    { key: "gstin", label: "GSTIN" },
+    { key: "stateCode", label: "GST state code" },
+    { key: "billingEmail", label: "Billing email" },
+    { key: "billingPhone", label: "Billing phone" },
+    { key: "defaultPaymentTerms", label: "Default payment terms", multiline: true },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+        Configure legal and tax details before issuing a tax invoice. No tax rate, bank account, or agency contact data is prefilled with sample values.
+      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-black/8 p-4">
+        <div>
+          <p className="text-sm font-bold text-neutral-900">Company logo</p>
+          <p className="mt-1 text-xs text-neutral-500">{settings.logoAssetId ? "A billing logo is configured." : "No billing logo configured."} Use a PNG or JPEG; old files are retained for issued document snapshots.</p>
+        </div>
+        <label className="cursor-pointer rounded-xl border border-black/10 px-4 py-2 text-sm font-bold text-neutral-700 hover:bg-neutral-50">
+          {uploadingLogo ? "Uploading…" : "Upload logo"}
+          <input ref={logoInput} type="file" accept="image/png,image/jpeg" disabled={uploadingLogo} className="sr-only" onChange={(event) => void uploadLogo(event.target.files?.[0])} />
+        </label>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {fields.map((field) => <label key={field.key} className={`block text-xs font-bold uppercase tracking-wide text-neutral-500 ${field.multiline ? "sm:col-span-2" : ""}`}>
+          {field.label}
+          {field.multiline ? <textarea value={String(settings[field.key] || "")} onChange={(event) => setSettings((current) => current ? { ...current, [field.key]: event.target.value } : current)} rows={field.key === "registeredAddress" ? 3 : 2} className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-4 py-2.5 text-sm font-normal normal-case text-neutral-800 outline-none focus:border-brand-red" />
+            : <input type={field.key === "billingEmail" ? "email" : "text"} value={String(settings[field.key] || "")} onChange={(event) => setSettings((current) => current ? { ...current, [field.key]: event.target.value } : current)} className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-4 py-2.5 text-sm font-normal normal-case text-neutral-800 outline-none focus:border-brand-red" />}
+        </label>)}
+      </div>
+      <button type="button" onClick={() => void save()} disabled={saving} className="rounded-xl bg-brand-red px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50">{saving ? "Saving…" : "Save billing settings"}</button>
+    </div>
+  );
+}
+
 function SettingsInner() {
   const searchParams = useSearchParams();
   const [active, setActive] = useState(searchParams.get("tab") || "general");
@@ -281,7 +375,8 @@ function SettingsInner() {
             </Link>
           </div>
         )}
-        {active !== "whatsapp" && active !== "communications" && (
+        {active === "billing" && <BillingSettings />}
+        {active !== "whatsapp" && active !== "communications" && active !== "billing" && (
           <Placeholder label={sections.find((s) => s.id === active)?.label || ""} />
         )}
       </Card>

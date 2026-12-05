@@ -15,11 +15,13 @@ import { timeAgo } from "@/lib/format";
 export function LeadTable({
   leads,
   compact = false,
+  dashboardCompact = false,
   onAssign,
   onDelete,
 }: {
   leads: Lead[];
   compact?: boolean;
+  dashboardCompact?: boolean;
   onAssign?: (lead: Lead) => void;
   onDelete?: (lead: Lead) => void;
 }) {
@@ -29,9 +31,19 @@ export function LeadTable({
     <div>
       {/* Desktop table */}
       <div className="hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[860px] border-collapse text-sm">
+        <table className={`w-full ${dashboardCompact ? "min-w-[700px]" : "min-w-[860px]"} border-collapse text-sm`}>
           <thead>
-            <tr className="border-b border-border bg-surface-2/60 text-left text-xs font-semibold uppercase tracking-wide text-muted">
+            {dashboardCompact ? (
+              <tr className="border-b border-border bg-surface-2/60 text-left text-xs font-semibold uppercase tracking-wide text-muted">
+                <th className="whitespace-nowrap px-3 py-3">Client</th>
+                <th className="whitespace-nowrap px-3 py-3">Service</th>
+                <th className="whitespace-nowrap px-3 py-3">Assigned Employee</th>
+                <th className="whitespace-nowrap px-3 py-3">Lead Quality</th>
+                <th className="whitespace-nowrap px-3 py-3">Status</th>
+                <th className="whitespace-nowrap px-3 py-3">Latest Activity</th>
+              </tr>
+            ) : (
+              <tr className="border-b border-border bg-surface-2/60 text-left text-xs font-semibold uppercase tracking-wide text-muted">
               {!compact && <th className="whitespace-nowrap px-3 py-3">Lead ID</th>}
               <th className="whitespace-nowrap px-3 py-3">Client</th>
               <th className="whitespace-nowrap px-3 py-3">Phone</th>
@@ -44,11 +56,26 @@ export function LeadTable({
               <th className="whitespace-nowrap px-3 py-3">Status</th>
               <th className="whitespace-nowrap px-3 py-3">Received</th>
               <th className="whitespace-nowrap px-3 py-3 text-right">Action</th>
-            </tr>
+              </tr>
+            )}
           </thead>
           <tbody>
             {leads.map((lead) => {
               const employee = employeeById(lead.assignedEmployeeId);
+              if (dashboardCompact) {
+                return (
+                  <tr key={lead.id} className="group border-b border-border transition-colors last:border-0 hover:bg-surface-2/60">
+                    <td className="whitespace-nowrap px-3 py-3">
+                      <Link href={`/master-admin/leads/${lead.id}`} className="font-bold text-fg hover:text-accent">{lead.clientName}</Link>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-muted">{lead.service}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-muted">{employee?.name ?? "Unassigned"}</td>
+                    <td className="whitespace-nowrap px-3 py-3"><QualityBadge quality={lead.quality} /></td>
+                    <td className="whitespace-nowrap px-3 py-3"><StatusBadge status={lead.status} /></td>
+                    <td className="whitespace-nowrap px-3 py-3 text-xs text-muted">{timeAgo(lead.updatedAt || lead.createdAt)}</td>
+                  </tr>
+                );
+              }
               return (
                 <tr key={lead.id} className="group border-b border-border transition-colors last:border-0 hover:bg-surface-2/60">
                   {!compact && (
@@ -118,6 +145,23 @@ export function LeadTable({
       <div className="flex flex-col gap-3 md:hidden">
         {leads.map((lead) => {
           const employee = employeeById(lead.assignedEmployeeId);
+          if (dashboardCompact) {
+            return (
+              <Link key={lead.id} href={`/master-admin/leads/${lead.id}`} className="rounded-card border border-border bg-surface p-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-fg">{lead.clientName}</p>
+                    <p className="mt-1 text-xs text-muted">{lead.service} · {employee?.name ?? "Unassigned"}</p>
+                  </div>
+                  <StatusBadge status={lead.status} />
+                </div>
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <QualityBadge quality={lead.quality} />
+                  <span className="text-xs text-subtle">{timeAgo(lead.updatedAt || lead.createdAt)}</span>
+                </div>
+              </Link>
+            );
+          }
           return (
             <div key={lead.id} className="rounded-card border border-border bg-surface p-3.5">
               <div className="flex items-start justify-between gap-2">
