@@ -5,7 +5,7 @@
 
 export type Role = "MASTER_ADMIN" | "ADMIN" | "EMPLOYEE";
 
-export type LeadSource = "WhatsApp" | "Website" | "Manual" | "EMPLOYEE_MANUAL" | "Referral" | "Phone Call" | "Office Walk-in" | "Other";
+export type LeadSource = "WhatsApp" | "Website" | "Manual" | "EMPLOYEE_MANUAL" | "Referral" | "Phone Call" | "Office Walk-in" | "Other" | "Post-delivery Feedback";
 
 export type CreationSource = "WHATSAPP_BOT" | "ADMIN_MANUAL" | "EMPLOYEE_MANUAL" | "EXCEL_IMPORT" | "WEBSITE" | "API" | "OTHER";
 
@@ -361,6 +361,111 @@ export interface WorkSubmission {
   reviewedAt?: string;
 }
 
+export type ExecutionWorkflowType = "GENERAL" | "PRINTING" | "DISPLAY" | "PRINTING_AND_DISPLAY";
+export type ExecutionStageStatus = "PENDING" | "IN_PROGRESS" | "PENDING_APPROVAL" | "CHANGES_REQUESTED" | "APPROVED" | "COMPLETED";
+export interface ExecutionWorkflowStage {
+  id: string;
+  key: string;
+  name: string;
+  order: number;
+  instructions?: string;
+  required: boolean;
+  evidenceRequired: boolean;
+  approvalRequired: boolean;
+  status: ExecutionStageStatus;
+  submittedAt?: string;
+  completedAt?: string;
+  reviewNote?: string;
+  evidence?: Array<{ fileAssetId: string; type: string; uploadedByName?: string; uploadedAt: string }>;
+}
+export interface ExecutionWorkflow {
+  templateId?: string;
+  templateName?: string;
+  templateVersion: number;
+  workflowType: ExecutionWorkflowType;
+  stages: ExecutionWorkflowStage[];
+  history?: Array<{ action: string; actorName?: string; note?: string; at: string }>;
+}
+export interface PrintingItem {
+  id: string;
+  productName: string;
+  materialType?: string;
+  width?: number;
+  height?: number;
+  measurementUnit: string;
+  orderedQuantity: number;
+  printedQuantity: number;
+  acceptedQuantity: number;
+  rejectedQuantity: number;
+  finishingRequirements?: string;
+  designInstructions?: string;
+  productionRemarks?: string;
+  expectedCompletionDate?: string;
+  productionHistory?: Array<{ id: string; printedDelta: number; acceptedDelta: number; rejectedDelta: number; reprint: boolean; reason?: string; note?: string; recordedByName?: string; recordedAt: string }>;
+}
+export interface DisplayLocation {
+  id: string;
+  locationName: string;
+  address: string;
+  mapLink?: string;
+  displayType: string;
+  width?: number;
+  height?: number;
+  measurementUnit: string;
+  latitude?: number;
+  longitude?: number;
+  removalDate?: string;
+  materialRequirements?: Array<{ printingItemId: string; quantity: number }>;
+  installationInstructions?: string;
+  readinessStatus: "PENDING_CONFIRMATION" | "CONFIRMED" | "PERMISSION_PENDING" | "READY";
+  responsibleEmployeeId?: string;
+  scheduledInstallationDate?: string;
+  actualInstallationDate?: string;
+  installationDeadline?: string;
+  campaignStartDate?: string;
+  campaignEndDate?: string;
+  status: "PENDING_CONFIRMATION" | "LOCATION_CONFIRMED" | "MATERIAL_PENDING" | "READY_FOR_INSTALLATION" | "INSTALLATION_SCHEDULED" | "INSTALLATION_IN_PROGRESS" | "INSTALLED" | "PROOF_SUBMITTED" | "DISPLAY_LIVE" | "CAMPAIGN_COMPLETED" | "REMOVAL_PENDING" | "REMOVED";
+  removalRequired: boolean;
+  removalStatus: "NOT_REQUIRED" | "PENDING" | "SCHEDULED" | "REMOVED";
+  reportedIssues?: string;
+  remarks?: string;
+  installationEvidence?: Array<{ id: string; fileAssetId: string; type: string; uploadedByName?: string; uploadedAt: string; reviewStatus: "PENDING" | "VERIFIED" | "REJECTED"; verificationNote?: string }>;
+}
+export interface OperationalAssignment {
+  id?: string;
+  employeeId: string;
+  scope: "PRINTING" | "DISPLAY" | "STAGE" | "LOCATION" | "QUALITY";
+  scopeId?: string;
+  status: "ACTIVE" | "REVOKED";
+}
+export interface ExecutionSummary {
+  workflowType: ExecutionWorkflowType;
+  stageProgress: number;
+  printingProgress: number;
+  installationProgress: number;
+  overallProgress: number;
+  orderedQuantity: number;
+  printedQuantity: number;
+  acceptedQuantity: number;
+  rejectedQuantity: number;
+  remainingQuantity: number;
+  installedLocations: number;
+  pendingInstallations: number;
+  verifiedInstallations: number;
+  campaignsExpiringSoon: number;
+  completedCampaigns: number;
+  pendingRemovals: number;
+  currentStage?: { key: string; name: string; status: string };
+  completedStages: number;
+  totalStages: number;
+  printingStatus: string;
+  installationStatus: string;
+  campaignStatus: string;
+  readyForDelivery: boolean;
+  totalLocations: number;
+  liveDisplays: number;
+}
+
 export interface Work {
   id: string;
   code?: string;
@@ -414,6 +519,25 @@ export interface Work {
   blocker?: WorkBlocker;
   deadlineExtensions?: WorkDeadlineExtension[];
   submissions?: WorkSubmission[];
+  deliverySummary?: {status:string;progress:number};
+  executionWorkflow?: ExecutionWorkflow;
+  executionSummary?: ExecutionSummary;
+  printingItems?: PrintingItem[];
+  designRevisions?: Array<{ id: string; printingItemId?: string; revision: number; fileAssetIds: string[]; instructions?: string; approvalStatus: "PENDING_CLIENT_APPROVAL" | "CLIENT_APPROVED" | "CLIENT_REJECTED"; approvalReference?: string; approvalRemarks?: string; approvalDate?: string; recordedAt: string }>;
+  displayLocations?: DisplayLocation[];
+  operationalAssignments?: OperationalAssignment[];
+  executionWorkflowTemplateId?: string;
+  purchaseOrderSummary?: {
+    id?: string;
+    code?: string;
+    poNumber?: string;
+    status: "PENDING" | "RECEIVED" | "UNDER_VERIFICATION" | "VERIFIED" | "CHANGES_REQUIRED" | "NOT_REQUIRED";
+    poAmountPaise?: number | null;
+    receivedDate?: string;
+    verifiedAt?: string;
+    hasAmountDiscrepancy?: boolean;
+    quotationVersion?: number;
+  };
   createdAt: string;
   updatedAt: string;
 }
@@ -541,6 +665,9 @@ export interface ServiceItem {
   icon: string;
   status: "Active" | "Disabled";
   leadsCount: number;
+  workflowTemplateId?: string;
+  workflowTemplateName?: string;
+  workflowType?: ExecutionWorkflowType;
 }
 
 export type NotificationCategory = "Work" | "WhatsApp" | "System";

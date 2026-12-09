@@ -49,6 +49,8 @@ export const adminNavItems: AdminNavItem[] = [
     keywords: "excel xlsx csv import export migration bulk",
   },
   { label: "WhatsApp Inbox", href: "/master-admin/whatsapp", icon: MessageCircle, group: "Pipeline", keywords: "chat messages bot faq" },
+  { label: "Client Feedback", href: "/master-admin/feedback", icon: MessageSquare, group: "Pipeline", roles:["MASTER_ADMIN"], keywords:"post delivery feedback satisfaction complaints resolution" },
+  { label: "Delivery Management", href: "/master-admin/deliveries", icon: ClipboardList, group: "Pipeline", roles:["MASTER_ADMIN"], keywords:"client delivery handover proof schedule" },
   { label: "Work Management", href: "/master-admin/work", icon: ClipboardList, group: "Pipeline", keywords: "tasks assignments" },
   { label: "Follow-ups", href: "/master-admin/follow-ups", icon: CalendarClock, group: "Pipeline", keywords: "sales reminders contact reports" },
   { label: "Customer Visits", href: "/master-admin/visits", icon: MapPin, group: "Pipeline", keywords: "site meetings schedule calendar visits" },

@@ -24,8 +24,14 @@ export async function deleteFile(id: string): Promise<boolean> {
   return Boolean(res?.deleted);
 }
 
-export async function uploadWorkDeliverables(workId: string, files: File[]): Promise<FileRecord[]> {
+export async function uploadWorkDeliverables(
+  workId: string,
+  files: File[],
+  scope?: { executionScopeType: "STAGE" | "PRINTING_ITEM" | "DISPLAY_LOCATION" | "WORK" | "DELIVERY" | "COMPLAINT"; executionScopeId?: string }
+): Promise<FileRecord[]> {
   const form = new FormData();
   files.forEach((file) => form.append("files", file));
+  if (scope?.executionScopeType) form.append("executionScopeType", scope.executionScopeType);
+  if (scope?.executionScopeId) form.append("executionScopeId", scope.executionScopeId);
   return http.post<FileRecord[]>(`/files/work/${encodeURIComponent(workId)}`, form);
 }

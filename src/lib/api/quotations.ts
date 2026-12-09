@@ -1,5 +1,10 @@
 import { ApiError, http, toQueryString } from "../http";
 import type { Priority, Work } from "../types";
+import type {
+  PurchaseOrderStatus,
+  QuotationCommercialContext,
+  QuotationCommercialSummary,
+} from "./purchaseOrders";
 
 export type QuotationStatus =
   | "DRAFT"
@@ -35,6 +40,38 @@ export type CustomerDecisionEvidenceType =
 
 export type AdvancePaymentType = "NONE" | "PERCENTAGE" | "FIXED_INR";
 export type CustomerDecisionVerificationStatus = "NONE" | "PENDING_VERIFICATION" | "VERIFIED";
+
+export const CUSTOMER_REJECTION_CATEGORIES: Array<{ code: string; label: string }> = [
+  { code: "BUDGET_ISSUE", label: "Budget Issue" },
+  { code: "HIGH_PRICING", label: "High Pricing" },
+  { code: "SELECTED_ANOTHER_AGENCY", label: "Selected Another Agency" },
+  { code: "PROJECT_CANCELLED", label: "Project Cancelled" },
+  { code: "SERVICE_NOT_REQUIRED", label: "Service Not Required" },
+  { code: "TIMELINE_ISSUE", label: "Timeline Issue" },
+  { code: "OTHER", label: "Other" },
+];
+
+const REJECTION_LABEL_MAP: Record<string, string> = {
+  BUDGET_ISSUE: "Budget Issue",
+  "budget unavailable": "Budget Issue",
+  HIGH_PRICING: "High Pricing",
+  "price too high": "High Pricing",
+  SELECTED_ANOTHER_AGENCY: "Selected Another Agency",
+  "competitor selected": "Selected Another Agency",
+  PROJECT_CANCELLED: "Project Cancelled",
+  "requirement cancelled": "Project Cancelled",
+  SERVICE_NOT_REQUIRED: "Service Not Required",
+  "not interested": "Service Not Required",
+  TIMELINE_ISSUE: "Timeline Issue",
+  OTHER: "Other",
+  other: "Other",
+};
+
+export function customerRejectionLabel(value?: string | null): string {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "Not Recorded";
+  return REJECTION_LABEL_MAP[raw] || REJECTION_LABEL_MAP[raw.toLowerCase()] || raw;
+}
 
 export const QUOTATION_REJECTION_CATEGORIES = [
   "Price too high",
@@ -83,6 +120,8 @@ export interface CustomerDecisionRecord {
   evidenceType?: CustomerDecisionEvidenceType;
   evidenceReference?: string;
   note: string;
+  rejectionCategory?: string;
+  rejectionReason?: string;
   decidedAt: string;
   recordedByName?: string;
   quotationVersion?: number;
@@ -220,6 +259,8 @@ export interface Quotation extends QuotationVersion {
   convertedByName?: string;
   versions: QuotationVersion[];
   history: QuotationHistoryEntry[];
+  commercialSummary?: QuotationCommercialSummary;
+  commercialContext?: QuotationCommercialContext;
   createdAt: string;
   updatedAt: string;
 }
@@ -298,6 +339,7 @@ export async function getQuotationsPage(filters: {
   limit?: number;
   search?: string;
   status?: QuotationStatus | "All";
+  poStatus?: PurchaseOrderStatus | "AWAITING_VERIFICATION" | "All";
   leadId?: string;
   expiringOnly?: "true" | "false";
   awaitingWorkAssignment?: "true" | "false";
@@ -377,6 +419,7 @@ export interface CustomerDecisionInput {
   requestedChanges?: string;
   followUpDate?: string;
   rejectionCategory?: string;
+  rejectionRemarks?: string;
 }
 
 export async function verifyCustomerDecision(
@@ -430,10 +473,15 @@ export interface ConvertToWorkInput {
   deadline: string;
   employeeId: string;
   projectId?: string;
+  executionWorkflowTemplateId?: string;
+  printingItems?: Work["printingItems"];
+  displayLocations?: Work["displayLocations"];
   teamDepartment?: string;
   notes?: string;
   legacyAdvanceDuePaise?: number;
   legacyAdvanceReviewNote?: string;
+  commercialOverride?: boolean;
+  commercialOverrideReason?: string;
 }
 
 export async function recordCustomerDecision(

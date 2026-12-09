@@ -12,6 +12,7 @@ import {
   type DealClosureReasonCategory,
 } from "@/lib/api/leads";
 import {
+  customerRejectionLabel,
   formatPaise,
   formatQuotationDate,
   getQuotationsPage,
@@ -21,6 +22,7 @@ import {
   type CustomerDecisionStatus,
   type Quotation,
 } from "@/lib/api/quotations";
+import { advanceStateLabel, poStatusLabel, poStatusTone } from "@/lib/api/purchaseOrders";
 import { formatDateTime } from "@/lib/format";
 import type { Lead } from "@/lib/types";
 
@@ -399,6 +401,19 @@ export function LeadQuotationPanel({
                             Pending Admin Verification
                           </span>
                         )}
+                        {acceptedVersion && quote.commercialSummary && (
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${poStatusTone(quote.commercialSummary.poStatus)}`}>
+                            {poStatusLabel(quote.commercialSummary.poStatus)}
+                            {quote.commercialSummary.poNumber ? ` (${quote.commercialSummary.poNumber})` : ""}
+                          </span>
+                        )}
+                        {customerFacingVersion.status === "REJECTED" && customerFacingVersion.customerDecisionStatus === "REJECTED" && (
+                          <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[10px] font-bold text-danger">
+                            {customerFacingVersion.rejectionCategory
+                              ? `Reason: ${customerRejectionLabel(customerFacingVersion.rejectionCategory)}`
+                              : "Reason: Not Recorded"}
+                          </span>
+                        )}
                       </div>
 
                       {quote.title && (
@@ -416,6 +431,7 @@ export function LeadQuotationPanel({
                         Valid until {formatQuotationDate(customerFacingVersion.validUntil)}
                         {customerFacingVersion.sentAt ? ` · Sent via ${customerFacingVersion.sentMethod?.replaceAll("_", " ")} on ${formatDateTime(customerFacingVersion.sentAt)}` : ""}
                         {acceptedVersion?.convertedWorkCode ? ` · Work ${acceptedVersion.convertedWorkCode}` : quote.convertedWorkCode ? ` · Work ${quote.convertedWorkCode}` : ""}
+                        {acceptedVersion && quote.commercialSummary ? ` · ${advanceStateLabel(quote.commercialSummary.advanceState)}` : ""}
                       </p>
                     </div>
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { FeedbackRelatedSection } from "@/components/feedback/FeedbackIntegration";
+import { DeliveryList } from "@/components/deliveries/DeliveryList";
 import { use, useEffect, useState } from "react";
 import { notFound, useRouter } from "next/navigation";
 import { ArrowLeft, CalendarClock, CheckSquare, Paperclip, Square } from "lucide-react";
@@ -181,6 +183,8 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           </Card>
         </div>
       </div>
+      <DeliveryList admin compact projectId={project.id} />
+      <FeedbackRelatedSection admin projectId={project.id} />
     </div>
   );
 }

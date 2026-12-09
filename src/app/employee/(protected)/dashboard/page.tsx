@@ -14,6 +14,7 @@ import {
   MapPin,
   PlusCircle,
 } from "lucide-react";
+import { FeedbackIndicators } from "@/components/feedback/FeedbackIntegration";
 import { StatCard } from "@/components/master-admin/StatCard";
 import { Card, CardHeader } from "@/components/master-admin/ui/Card";
 import { EmptyState } from "@/components/master-admin/ui/EmptyState";
@@ -42,6 +43,7 @@ interface DashboardData {
 function DashboardSkeleton() {
   return (
     <div className="space-y-6" aria-busy="true" aria-label="Loading dashboard">
+      <FeedbackIndicators />
       <div className="skeleton h-28 w-full" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[1, 2, 3, 4].map((i) => (
@@ -294,6 +296,70 @@ export default function EmployeeDashboardPage() {
           ))}
         </div>
       </Card>
+
+      {/* Role-aware Sales & Execution Action Queues */}
+      {(data.empSummary?.sales || data.empSummary?.execution) && (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          {data.empSummary?.sales && (
+            <Card>
+              <CardHeader
+                title="Sales Pipeline & Commercial Actions"
+                subtitle="Authorized Sales follow-ups, quotation actions, Purchase Order uploads, and post-delivery calls."
+              />
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {[
+                  { label: "Assigned Leads", value: data.empSummary.sales.assignedLeads, href: "/employee/leads" },
+                  { label: "Follow-ups Due Today", value: data.empSummary.sales.followUpsDueToday, href: "/employee/follow-ups" },
+                  { label: "Overdue Follow-ups", value: data.empSummary.sales.overdueFollowUps, href: "/employee/follow-ups" },
+                  { label: "Quotation Actions Pending", value: data.empSummary.sales.quotationsPending, href: "/employee/quotations" },
+                  { label: "Customer Acceptance Follow-ups", value: data.empSummary.sales.customerAcceptanceFollowUps, href: "/employee/quotations?status=SENT" },
+                  { label: "PO Submissions Needed", value: data.empSummary.sales.poSubmissionsPending, href: "/employee/quotations?poStatus=PENDING" },
+                  { label: "Assigned Feedback Calls", value: data.empSummary.sales.assignedFeedbackCalls, href: "/employee/feedback" },
+                ].map((metric) => (
+                  <Link
+                    key={metric.label}
+                    href={metric.href}
+                    className="rounded-control border border-border bg-surface-2/60 p-3 transition-colors hover:border-accent/40 hover:bg-accent-soft"
+                  >
+                    <p className="font-num text-xl font-extrabold text-fg tabular-nums">{metric.value}</p>
+                    <p className="mt-0.5 text-[11px] font-semibold leading-tight text-muted">{metric.label}</p>
+                  </Link>
+                ))}
+              </div>
+            </Card>
+          )}
+
+          {data.empSummary?.execution && (
+            <Card className={data.empSummary?.sales ? "" : "lg:col-span-2"}>
+              <CardHeader
+                title="Execution, Delivery & Complaint Responsibilities"
+                subtitle="Assignment-scoped deadlines, printing/display responsibilities, deliveries, and complaint tasks."
+              />
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {[
+                  { label: "Assigned Work", value: data.empSummary.execution.assignedWork, href: "/employee/tasks" },
+                  { label: "Today's Deadlines", value: data.empSummary.execution.todayDeadlines, href: "/employee/tasks" },
+                  { label: "Overdue Work", value: data.empSummary.execution.overdueWork, href: "/employee/tasks" },
+                  { label: "Printing Work", value: data.empSummary.execution.printingResponsibilities, href: "/employee/tasks" },
+                  { label: "Installation Sites", value: data.empSummary.execution.installationLocations, href: "/employee/tasks" },
+                  { label: "Assigned Deliveries", value: data.empSummary.execution.assignedDeliveries, href: "/employee/deliveries" },
+                  { label: "Assigned Complaints", value: data.empSummary.execution.assignedComplaints, href: "/employee/feedback?tab=complaints" },
+                  { label: "Pending Review / Changes", value: data.empSummary.execution.pendingSubmissionsAndApprovals, href: "/employee/tasks" },
+                ].map((metric) => (
+                  <Link
+                    key={metric.label}
+                    href={metric.href}
+                    className="rounded-control border border-border bg-surface-2/60 p-3 transition-colors hover:border-accent/40 hover:bg-accent-soft"
+                  >
+                    <p className="font-num text-xl font-extrabold text-fg tabular-nums">{metric.value}</p>
+                    <p className="mt-0.5 text-[11px] font-semibold leading-tight text-muted">{metric.label}</p>
+                  </Link>
+                ))}
+              </div>
+            </Card>
+          )}
+        </div>
+      )}
 
       {/* Follow-up & Customer Visit Summary Cards */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

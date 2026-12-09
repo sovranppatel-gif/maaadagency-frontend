@@ -30,7 +30,7 @@ interface ExportLeadsModalProps {
 const statuses: (LeadStatus | "All")[] = ["All", "New", "Assigned", "In Progress", "Submitted", "Changes Requested", "Approved", "Completed"];
 const priorities: (Priority | "All")[] = ["All", "LOW", "MEDIUM", "HIGH", "URGENT"];
 const qualities: (LeadQuality | "UNCLASSIFIED" | "All")[] = ["All", ...LEAD_QUALITIES, "UNCLASSIFIED"];
-const sources: (LeadSource | "All")[] = ["All", "WhatsApp", "Website", "Manual", "Referral", "Phone Call", "Office Walk-in", "Other"];
+const sources: (LeadSource | "All")[] = ["All", "WhatsApp", "Website", "Manual", "Referral", "Phone Call", "Office Walk-in", "Other", "Post-delivery Feedback"];
 
 export function ExportLeadsModal({
   open,

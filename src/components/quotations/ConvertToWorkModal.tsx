@@ -14,6 +14,14 @@ import {
   type Quotation,
   type QuotationVersion,
 } from "@/lib/api/quotations";
+import {
+  advanceStateLabel,
+  getQuotationCommercialContext,
+  poStatusLabel,
+  type CommercialReadiness,
+} from "@/lib/api/purchaseOrders";
+import { ExecutionSetupFields, executionSetupPayload, type ExecutionSetup } from "@/components/work/ExecutionSetupFields";
+import { getExecutionTemplates, type ExecutionWorkflowTemplate } from "@/lib/api/executionWorkflows";
 import type { EmployeeDepartment, Priority, Project, Work } from "@/lib/types";
 
 const priorities: Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
@@ -48,9 +56,14 @@ export function ConvertToWorkModal({
   acceptedVersion?: QuotationVersion;
   onConverted: (result: { work: Work; quotation: Quotation; workRoute: string }) => void;
 }) {
-  const { employees, refresh: refreshDirectory } = useDirectory();
+  const { employees, services, refresh: refreshDirectory } = useDirectory();
   const { push } = useToast();
+  const [error, setError] = useState("");
   const [projects, setProjects] = useState<Project[]>([]);
+  const [workflowTemplates, setWorkflowTemplates] = useState<ExecutionWorkflowTemplate[]>([]);
+  const [executionWorkflowTemplateId, setExecutionWorkflowTemplateId] = useState("");
+  const [executionSetup,setExecutionSetup] = useState<ExecutionSetup>({printingItems:[],displayLocations:[]});
+  const workflowType = workflowTemplates.find((template) => template.id === executionWorkflowTemplateId)?.workflowType || "GENERAL";
 
   useEffect(() => {
     if (!open || !quotation.clientId) return;
@@ -84,6 +97,23 @@ export function ConvertToWorkModal({
   const clientProjects = projects.filter((p) => p.clientId === quotation.clientId);
   const activeEmployees = employees.filter((e) => e.isActive !== false);
 
+  useEffect(() => {
+    if (!open) return;
+    getExecutionTemplates()
+      .then((rows) => {
+        setWorkflowTemplates(rows);
+        const mappedIds = [...new Set(
+          accepted.lineItems
+            .map((item) => services.find((serviceItem) => serviceItem.name === item.serviceName)?.workflowTemplateId)
+            .filter((id): id is string => Boolean(id))
+        )];
+        setExecutionWorkflowTemplateId(mappedIds.length === 1 ? mappedIds[0] : "");
+      })
+      .catch((reason) => {
+        setError(reason instanceof Error ? reason.message : "Could not load workflow templates.");
+      });
+  }, [open, accepted.version, accepted.lineItems, services]);
+
   const [title, setTitle] = useState(
     accepted.title?.trim()
       ? `${quotation.clientDetails.company || quotation.clientDetails.name} — ${accepted.title.trim().slice(0, 80)}`
@@ -102,8 +132,25 @@ export function ConvertToWorkModal({
   const [notes, setNotes] = useState("");
   const [legacyAdvanceRupees, setLegacyAdvanceRupees] = useState("");
   const [legacyAdvanceReviewNote, setLegacyAdvanceReviewNote] = useState("");
+  const [readiness, setReadiness] = useState<CommercialReadiness | null>(
+    quotation.commercialContext?.readiness ?? null
+  );
+  const [commercialOverride, setCommercialOverride] = useState(false);
+  const [commercialOverrideReason, setCommercialOverrideReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    getQuotationCommercialContext(quotation.id, accepted.version)
+      .then((ctx) => {
+        if (active) setReadiness(ctx.readiness);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [open, quotation.id, accepted.version]);
   const keyRef = useRef<string | null>(null);
   const verificationKeyRef = useRef<string | null>(null);
 
@@ -122,6 +169,17 @@ export function ConvertToWorkModal({
     }
     if (startDate && deadline < startDate) {
       setError("Target deadline cannot be earlier than the start date.");
+      return;
+    }
+    const policyBlockedReasons = (readiness?.blockingReasons ?? []).filter(
+      (msg) => !msg.toLowerCase().includes("customer acceptance")
+    );
+    if (policyBlockedReasons.length > 0 && !commercialOverride) {
+      setError("Commercial readiness policy blocks conversion unless Master Admin overrides with a reason.");
+      return;
+    }
+    if (commercialOverride && commercialOverrideReason.trim().length < 5) {
+      setError("Provide a commercial override reason (at least 5 characters).");
       return;
     }
     const legacyAdvanceDuePaise = Math.round(Number(legacyAdvanceRupees) * 100);
@@ -163,12 +221,20 @@ export function ConvertToWorkModal({
           deadline,
           employeeId,
           projectId: projectId || undefined,
+          executionWorkflowTemplateId: executionWorkflowTemplateId || undefined,
+        ...executionSetupPayload(workflowType,executionSetup),
           teamDepartment: teamDepartment || undefined,
           notes: notes.trim() || undefined,
           ...(legacyAdvanceNeedsReview
             ? {
                 legacyAdvanceDuePaise,
                 legacyAdvanceReviewNote: legacyAdvanceReviewNote.trim(),
+              }
+            : {}),
+          ...(commercialOverride
+            ? {
+                commercialOverride: true,
+                commercialOverrideReason: commercialOverrideReason.trim(),
               }
             : {}),
         },
@@ -201,6 +267,7 @@ export function ConvertToWorkModal({
       size="lg"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        {workflowType !== "GENERAL" && <ExecutionSetupFields type={workflowType} value={executionSetup} onChange={setExecutionSetup} />}
         <div className="grid grid-cols-2 gap-3 rounded-card border border-border bg-surface-2/60 p-3.5 text-xs sm:grid-cols-5">
           <div>
             <p className="label-caps text-[10px]">Quotation</p>
@@ -229,6 +296,48 @@ export function ConvertToWorkModal({
           {accepted.customerDecision?.evidenceType ? ` via ${accepted.customerDecision.evidenceType.replaceAll("_", " ")}` : ""}.
           {accepted.customerDecisionVerificationStatus !== "VERIFIED" ? " Master Admin verification will be completed when you assign this work." : " Acceptance is verified."}
         </p>
+
+        {readiness && (
+          <div className="space-y-2 rounded-card border border-border bg-surface-2/60 p-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-fg">
+                Commercial Readiness: {poStatusLabel(readiness.poStatus)} · {advanceStateLabel(readiness.advanceState)}
+              </span>
+              <span className={`font-bold ${readiness.readyForAssignment ? "text-success" : "text-warning"}`}>
+                {readiness.readyForAssignment ? "Ready" : "Policy Hold"}
+              </span>
+            </div>
+            {readiness.blockingReasons
+              .filter((msg) => !msg.toLowerCase().includes("customer acceptance"))
+              .map((reasonMsg) => (
+                <p key={reasonMsg} className="text-warning">{reasonMsg}</p>
+              ))}
+            {readiness.blockingReasons.some((msg) => !msg.toLowerCase().includes("customer acceptance")) && (
+              <div className="space-y-2 border-t border-border/60 pt-2">
+                <label className="flex items-center gap-2 font-semibold text-fg">
+                  <input
+                    type="checkbox"
+                    checked={commercialOverride}
+                    onChange={(e) => setCommercialOverride(e.target.checked)}
+                  />
+                  Master Admin Override Commercial Hold for this Work Order
+                </label>
+                {commercialOverride && (
+                  <input
+                    type="text"
+                    required
+                    minLength={5}
+                    maxLength={1000}
+                    value={commercialOverrideReason}
+                    onChange={(e) => setCommercialOverrideReason(e.target.value)}
+                    placeholder="Mandatory audited reason (e.g. Urgent campaign approved by Director)..."
+                    className={inputClass}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {legacyAdvanceNeedsReview && (
           <div className="grid gap-3 rounded-card border border-warning/30 bg-warning-soft/40 p-3 sm:grid-cols-2">
@@ -275,6 +384,22 @@ export function ConvertToWorkModal({
           <label className="text-xs font-semibold text-muted">
             Services Summary
             <input maxLength={150} value={service} onChange={(e) => setService(e.target.value)} className={inputClass} />
+          </label>
+
+          <label className="text-xs font-semibold text-muted">
+            Execution Workflow
+            <select
+              value={executionWorkflowTemplateId}
+              onChange={(e) => setExecutionWorkflowTemplateId(e.target.value)}
+              className={inputClass}
+            >
+              <option value="">Use service mapping / General workflow</option>
+              {workflowTemplates.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {template.name} · {template.workflowType.replaceAll("_", " ")}
+                </option>
+              ))}
+            </select>
           </label>
 
           <label className="text-xs font-semibold text-muted">

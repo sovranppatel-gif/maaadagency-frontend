@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { FeedbackSatisfactionPanel } from "@/components/feedback/FeedbackSatisfactionPanel";
 import { Card, CardHeader } from "@/components/master-admin/ui/Card";
 import { StatCard } from "@/components/master-admin/StatCard";
 import { BarChart } from "@/components/master-admin/charts/BarChart";
@@ -144,6 +145,62 @@ export default function AnalyticsPage() {
           <p className="mt-2 text-xs text-muted">{whatsappChats} active conversations total</p>
         </Card>
       </div>
+
+      {data?.customerRejections && (
+        <Card>
+          <CardHeader
+            title="Customer Rejection & Lost Deal Insights"
+            subtitle="Quotation rejections counted per unique rejected version (revisions do not inflate totals); permanently closed-lost leads tracked separately."
+          />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-control bg-surface-2 p-3.5">
+              <p className="text-lg font-bold text-fg">{data.customerRejections.totalRejectedQuotations}</p>
+              <p className="mt-0.5 text-xs text-muted">Rejected Quotations</p>
+            </div>
+            <div className="rounded-control bg-surface-2 p-3.5">
+              <p className="text-lg font-bold text-fg">{data.customerRejections.totalRejectedVersions}</p>
+              <p className="mt-0.5 text-xs text-muted">Rejected Versions</p>
+            </div>
+            <div className="rounded-control bg-surface-2 p-3.5">
+              <p className="text-lg font-bold text-danger">{data.customerRejections.totalLostLeads}</p>
+              <p className="mt-0.5 text-xs text-muted">Permanently Closed-Lost Leads</p>
+            </div>
+            <div className="rounded-control bg-surface-2 p-3.5">
+              <p className="text-lg font-bold text-warning">{data.customerRejections.notRecordedCount}</p>
+              <p className="mt-0.5 text-xs text-muted">Historical Reasons Not Recorded</p>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div>
+              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted">
+                Reason Distribution
+              </p>
+              <BarChart
+                data={data.customerRejections.reasonDistribution.map((item) => ({
+                  label: item.label,
+                  value: item.count,
+                }))}
+                color="#ef4444"
+              />
+            </div>
+            <div>
+              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted">
+                Monthly Rejected Quotations Trend
+              </p>
+              <LineChart
+                data={data.customerRejections.monthlyTrend.map((point) => ({
+                  label: point.label,
+                  value: point.rejectedQuotations,
+                }))}
+                color="#ef4444"
+              />
+            </div>
+          </div>
+        </Card>
+      )}
+
+      <FeedbackSatisfactionPanel />
     </div>
   );
 }

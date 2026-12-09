@@ -8,7 +8,9 @@ export type ReportType =
   | "promises"
   | "invoices"
   | "client-balances"
-  | "employee-performance";
+  | "employee-performance"
+  | "feedback"
+  | "complaints";
 
 export async function downloadReport(
   reportType: ReportType,

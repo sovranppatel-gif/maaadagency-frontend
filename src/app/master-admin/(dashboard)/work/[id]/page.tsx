@@ -17,6 +17,10 @@ import {
   reviewWorkSubmission,
   assignWork,
 } from "@/lib/api/works";
+import { FeedbackRelatedSection } from "@/components/feedback/FeedbackIntegration";
+import { WorkDeliverySection } from "@/components/deliveries/WorkDeliverySection";
+import { ExecutionWorkflowPanel } from "@/components/work/ExecutionWorkflowPanel";
+import { poStatusLabel, poStatusTone } from "@/lib/api/purchaseOrders";
 import type { Work } from "@/lib/types";
 
 export default function WorkDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -26,7 +30,7 @@ export default function WorkDetailPage({ params }: { params: Promise<{ id: strin
   const [assignOpen, setAssignOpen] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [checklistDraft, setChecklistDraft] = useState("");
-  const { employeeById } = useDirectory();
+  const { employeeById, employees } = useDirectory();
   const { push } = useToast();
 
   const load = useCallback(async () => {
@@ -69,7 +73,7 @@ export default function WorkDetailPage({ params }: { params: Promise<{ id: strin
     <div className="space-y-5">
       <div className="flex items-center justify-between"><button onClick={()=>history.back()} className="inline-flex items-center gap-2 text-sm font-semibold text-muted"><ArrowLeft className="h-4 w-4" />Back to Work Management</button><button onClick={()=>void load()} className="inline-flex items-center gap-1.5 rounded-control border border-border px-3 py-1.5 text-xs font-bold"><RefreshCw className="h-3.5 w-3.5" />Refresh</button></div>
       <section className="rounded-card border border-border bg-surface p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2"><h1 className="text-xl font-extrabold">{work.title}</h1><span className="rounded bg-surface-2 px-2 py-0.5 text-xs font-bold text-muted">{work.code}</span></div><p className="mt-1 text-sm text-muted">{work.clientName}{work.quotationNumber ? ` · ${work.quotationNumber}${work.quotationVersion ? ` v${work.quotationVersion}`:""}`:""}</p><div className="mt-2 flex gap-2"><PriorityBadge priority={work.priority} /><StatusBadge status={work.status} /></div></div>
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2"><h1 className="text-xl font-extrabold">{work.title}</h1><span className="rounded bg-surface-2 px-2 py-0.5 text-xs font-bold text-muted">{work.code}</span></div><p className="mt-1 text-sm text-muted">{work.clientName}{work.quotationNumber ? ` · ${work.quotationNumber}${work.quotationVersion ? ` v${work.quotationVersion}`:""}`:""}</p><div className="mt-2 flex flex-wrap items-center gap-2"><PriorityBadge priority={work.priority} /><StatusBadge status={work.status} />{work.purchaseOrderSummary && <span className={`rounded-control px-2 py-0.5 text-[11px] font-bold uppercase ${poStatusTone(work.purchaseOrderSummary.status)}`}>{poStatusLabel(work.purchaseOrderSummary.status)}{work.purchaseOrderSummary.poNumber ? ` · ${work.purchaseOrderSummary.poNumber}` : ""}{work.purchaseOrderSummary.hasAmountDiscrepancy ? " (Amount Diff)" : ""}</span>}</div></div>
           <div className="flex flex-wrap gap-2">
             <button onClick={()=>setAssignOpen(true)} className="rounded-control border border-border px-3 py-2 text-xs font-bold"><UserPlus className="mr-1 inline h-4 w-4" />{employee ? "Reassign":"Assign"}</button>
             {work.status==="SUBMITTED" && latestSubmission && <><button onClick={()=>handleReview(latestSubmission.id,"CHANGES_REQUESTED")} className="rounded-control border border-warning/30 bg-warning-soft px-3 py-2 text-xs font-bold text-warning">Request Changes</button><button onClick={()=>handleReview(latestSubmission.id,"APPROVE")} className="rounded-control bg-success px-3 py-2 text-xs font-bold text-white">Approve Work</button></>}
@@ -82,6 +86,10 @@ export default function WorkDetailPage({ params }: { params: Promise<{ id: strin
       {work.blocker?.category && work.blocker.status==="ACTIVE" && <section className="rounded-card border border-danger/30 bg-danger-soft p-4"><div className="flex items-start justify-between gap-3"><div><h2 className="font-bold text-danger">Active blocker</h2><p className="mt-1 text-sm">{work.blocker.category}: {work.blocker.description}</p></div><button onClick={async()=>{await resolveWorkBlocker(id); await load();}} className="rounded-control border border-danger/30 px-3 py-2 text-xs font-bold text-danger">Resolve</button></div></section>}
 
       {pendingExtensions.length>0 && <section className="rounded-card border border-warning/30 bg-warning-soft p-4"><h2 className="font-bold">Pending deadline extensions</h2>{pendingExtensions.map((item)=><div key={item.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm"><div><b>{formatDate(item.requestedDeadline)}</b><span className="ml-2 text-xs">{item.reason}</span></div><div className="flex gap-2"><button onClick={async()=>{await reviewWorkDeadlineExtension(id,item.id,{decision:"APPROVE"});await load();}} className="rounded-control bg-success px-3 py-1.5 text-xs font-bold text-white">Approve</button><button onClick={async()=>{await reviewWorkDeadlineExtension(id,item.id,{decision:"REJECT",reviewNote:"Not approved"});await load();}} className="rounded-control border border-border px-3 py-1.5 text-xs font-bold">Reject</button></div></div>)}</section>}
+
+      <ExecutionWorkflowPanel work={work} admin employees={employees} onChanged={load} />
+      <WorkDeliverySection workId={work.id} />
+      <FeedbackRelatedSection admin workId={work.id} />
 
       <section className="rounded-card border border-border bg-surface p-5"><h2 className="text-sm font-extrabold">Work Checklist</h2>{checklist.length>0?<><div className="mt-2 h-2 rounded-full bg-surface-2"><div className="h-full rounded-full bg-accent" style={{width:`${checklistPercent}%`}} /></div><div className="mt-3 space-y-2">{checklist.map((item)=><div key={item.id} className="flex items-start gap-2 rounded-control border border-border p-3 text-sm"><span className={item.completed?"text-success":"text-muted"}>{item.completed?"✓":"○"}</span><div><b>{item.title}</b>{item.required&&<span className="ml-1 text-[10px] text-danger">Required</span>}<p className="text-xs text-muted">{item.description||"No description"}</p></div></div>)}</div></>:<p className="mt-2 text-xs text-muted">No checklist items.</p>}<div className="mt-3 flex gap-2"><input value={checklistDraft} onChange={(e)=>setChecklistDraft(e.target.value)} placeholder="Add checklist item" className="flex-1 rounded-control border border-border px-3 py-2 text-sm" /><button onClick={()=>void addChecklistItem()} className="rounded-control bg-accent px-3 py-2 text-xs font-bold text-accent-fg">Add</button></div></section>
 

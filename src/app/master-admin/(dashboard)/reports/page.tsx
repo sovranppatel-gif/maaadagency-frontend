@@ -6,6 +6,8 @@ import { Card, CardHeader } from "@/components/master-admin/ui/Card";
 import { downloadReport, type ReportType } from "@/lib/api/reports";
 
 const REPORTS: Array<{ type: ReportType; title: string; description: string }> = [
+  { type:"feedback", title:"Post-delivery feedback", description:"Actual call outcomes, optional customer ratings, service interest and generated leads." },
+  { type:"complaints", title:"Complaint resolution", description:"Assigned responsibility, categories, deadlines, resolution and closure history." },
   { type: "leads", title: "Lead register", description: "Source, service, workflow status, owner, and created date." },
   { type: "quotations", title: "Quotation pipeline", description: "Version, approval/customer decision state, value, and expiry." },
   { type: "work", title: "Work orders", description: "Assignments, status, progress, and delivery dates." },

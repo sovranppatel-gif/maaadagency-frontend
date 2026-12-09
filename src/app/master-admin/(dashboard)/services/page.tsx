@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Pencil, Trash2, Power } from "lucide-react";
+import { Plus, Pencil, Trash2, Power, Save, X } from "lucide-react";
 import { Card } from "@/components/master-admin/ui/Card";
 import { Modal } from "@/components/master-admin/ui/Modal";
 import { ConfirmDialog } from "@/components/master-admin/ui/ConfirmDialog";
 import { useToast } from "@/components/master-admin/ui/ToastProvider";
-import { getServices, toggleServiceStatus, createService, deleteService } from "@/lib/api/services";
+import { getServices, toggleServiceStatus, createService, deleteService, updateService } from "@/lib/api/services";
+import { createExecutionTemplate, getExecutionTemplates, updateExecutionTemplate, type ExecutionWorkflowTemplate } from "@/lib/api/executionWorkflows";
 import { getIcon } from "@/lib/icon-map";
 import type { ServiceItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -17,13 +18,25 @@ export default function ServicesPage() {
   const [deleteTarget, setDeleteTarget] = useState<ServiceItem | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [serviceTemplateId, setServiceTemplateId] = useState("");
+  const [templates, setTemplates] = useState<ExecutionWorkflowTemplate[]>([]);
+  const [templateEditorOpen, setTemplateEditorOpen] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<ExecutionWorkflowTemplate | null>(null);
+  const [templateName, setTemplateName] = useState("");
+  const [templateDescription, setTemplateDescription] = useState("");
+  const [templateType, setTemplateType] = useState<ExecutionWorkflowTemplate["workflowType"]>("PRINTING");
+  const [templateStages, setTemplateStages] = useState<ExecutionWorkflowTemplate["stages"]>([]);
+  const [savingTemplate, setSavingTemplate] = useState(false);
   const { push } = useToast();
 
   useEffect(() => {
-    getServices()
-      .then(setServices)
+    Promise.all([getServices(), getExecutionTemplates(false)])
+      .then(([serviceRows, templateRows]) => {
+        setServices(serviceRows);
+        setTemplates(templateRows);
+      })
       .catch((error) => {
-        push({ kind: "error", title: "Could not load services", description: error instanceof Error ? error.message : "Please try again." });
+        push({ kind: "error", title: "Could not load services and workflows", description: error instanceof Error ? error.message : "Please try again." });
       });
   }, [push]);
 
@@ -37,11 +50,12 @@ export default function ServicesPage() {
 
   async function handleCreate() {
     if (!name.trim()) return;
-    const svc = await createService({ name, description });
+    const svc = await createService({ name, description, workflowTemplateId: serviceTemplateId });
     setServices((prev) => [...prev, svc]);
     push({ kind: "success", title: "Service added", description: name });
     setName("");
     setDescription("");
+    setServiceTemplateId("");
     setAddOpen(false);
   }
 
@@ -52,8 +66,71 @@ export default function ServicesPage() {
     push({ kind: "success", title: "Service deleted" });
   }
 
+  async function handleWorkflowMapping(service: ServiceItem, workflowTemplateId: string) {
+    try {
+      await updateService(service.id, { workflowTemplateId });
+      const selected = templates.find((template) => template.id === workflowTemplateId);
+      setServices((previous) => previous.map((item) => item.id === service.id
+        ? { ...item, workflowTemplateId, workflowTemplateName: selected?.name || "", workflowType: selected?.workflowType || "GENERAL" }
+        : item));
+      push({ kind: "success", title: "Service workflow mapping saved" });
+    } catch (error) {
+      push({ kind: "error", title: "Could not update workflow mapping", description: error instanceof Error ? error.message : "Please try again." });
+    }
+  }
+
+  function openTemplateEditor(template?: ExecutionWorkflowTemplate) {
+    setEditingTemplate(template || null);
+    setTemplateName(template?.name || "");
+    setTemplateDescription(template?.description || "");
+    setTemplateType(template?.workflowType || "PRINTING");
+    setTemplateStages(template?.stages.map((stage) => ({ ...stage })) || []);
+    setTemplateEditorOpen(true);
+  }
+
+  async function saveTemplate() {
+    if (!templateName.trim()) return;
+    setSavingTemplate(true);
+    try {
+      const stages = templateStages.map((stage, index) => ({ key:stage.key, name:stage.name, instructions:stage.instructions, required:stage.required, evidenceRequired:stage.evidenceRequired, approvalRequired:stage.approvalRequired, dependsOn:stage.dependsOn, order:index }));
+      const payload = { name: templateName.trim(), description: templateDescription.trim(), workflowType: templateType, stages };
+      const saved = editingTemplate
+        ? await updateExecutionTemplate(editingTemplate.id, payload)
+        : await createExecutionTemplate(payload);
+      setTemplates((previous) => editingTemplate
+        ? previous.map((template) => template.id === saved.id ? saved : template)
+        : [...previous, saved]);
+      setTemplateEditorOpen(false);
+      push({ kind: "success", title: editingTemplate ? "Workflow template updated" : "Workflow template created" });
+    } catch (error) {
+      push({ kind: "error", title: "Could not save workflow template", description: error instanceof Error ? error.message : "Please try again." });
+    } finally {
+      setSavingTemplate(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
+      <section className="rounded-2xl border border-black/8 bg-white p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-extrabold text-neutral-900">Execution Workflow Templates</h2>
+            <p className="mt-1 text-xs text-neutral-500">Configure printing/display stages and map them to services. Existing Work Orders keep their saved workflow snapshot.</p>
+          </div>
+          <button type="button" onClick={() => openTemplateEditor()} className="flex items-center gap-2 rounded-xl bg-brand-red px-3 py-2 text-xs font-bold text-white">
+            <Plus className="h-4 w-4" /> New Template
+          </button>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {templates.map((template) => (
+            <button key={template.id} type="button" onClick={() => openTemplateEditor(template)} className="rounded-xl border border-black/8 px-3 py-2 text-left hover:bg-neutral-50">
+              <span className="block text-xs font-bold text-neutral-800">{template.name}</span>
+              <span className="text-[10px] text-neutral-500">{template.workflowType.replaceAll("_", " ")} · v{template.version} · {template.stages.length} stages</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
       <div className="flex items-center justify-between">
         <p className="text-sm text-neutral-500">{services.length} services · {services.filter((s) => s.status === "Active").length} active</p>
         <button
@@ -87,6 +164,19 @@ export default function ServicesPage() {
               <p className="mt-3 text-sm font-bold text-neutral-900">{s.name}</p>
               <p className="mt-1 line-clamp-2 text-xs text-neutral-500">{s.description}</p>
               <p className="mt-3 text-xs font-semibold text-neutral-400">{s.leadsCount} leads generated</p>
+              <label className="mt-3 block text-[10px] font-bold uppercase tracking-wide text-neutral-500">
+                Execution workflow
+                <select
+                  value={s.workflowTemplateId || ""}
+                  onChange={(event) => void handleWorkflowMapping(s, event.target.value)}
+                  className="mt-1 w-full rounded-lg border border-black/10 bg-white px-2.5 py-2 text-xs font-medium normal-case text-neutral-800"
+                >
+                  <option value="">General workflow</option>
+                  {templates.filter((template) => template.isActive).map((template) => (
+                    <option key={template.id} value={template.id}>{template.name} · {template.workflowType.replaceAll("_", " ")}</option>
+                  ))}
+                </select>
+              </label>
               <div className="mt-4 flex items-center gap-1.5 border-t border-black/6 pt-3">
                 <button
                   type="button"
@@ -98,7 +188,7 @@ export default function ServicesPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => push({ kind: "info", title: "Edit service", description: "Editing UI coming soon." })}
+                  onClick={() => push({ kind: "info", title: "Service editing", description: "Use the workflow selector to map this service. Other service fields are unchanged here." })}
                   className="flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold text-neutral-500 hover:bg-neutral-100"
                 >
                   <Pencil className="h-3.5 w-3.5" />
@@ -139,6 +229,7 @@ export default function ServicesPage() {
               className="w-full resize-none rounded-xl border border-black/10 px-4 py-2.5 text-sm outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/20"
             />
           </div>
+          <label className="block text-xs font-bold">Execution Workflow<select value={serviceTemplateId} onChange={(event) => setServiceTemplateId(event.target.value)} className="mt-2 w-full rounded-xl border border-black/10 bg-white p-3"><option value="">General workflow</option>{templates.filter((template) => template.isActive).map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}</select></label>
           <div className="flex justify-end gap-3">
             <button type="button" onClick={() => setAddOpen(false)} className="rounded-xl border border-black/10 px-5 py-2.5 text-sm font-bold text-neutral-700 hover:bg-neutral-50">
               Cancel
@@ -146,6 +237,63 @@ export default function ServicesPage() {
             <button type="button" onClick={handleCreate} disabled={!name.trim()} className="rounded-xl bg-brand-red px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40">
               Add Service
             </button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal open={templateEditorOpen} onClose={() => setTemplateEditorOpen(false)} title={editingTemplate ? "Edit Execution Workflow" : "Create Execution Workflow"} size="lg">
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-xs font-semibold text-neutral-500">Template name
+              <input value={templateName} onChange={(event) => setTemplateName(event.target.value)} maxLength={160} className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2 text-sm text-neutral-800" />
+            </label>
+            <label className="text-xs font-semibold text-neutral-500">Workflow type
+              <select value={templateType} onChange={(event) => setTemplateType(event.target.value as ExecutionWorkflowTemplate["workflowType"])} className="mt-1 w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-sm text-neutral-800">
+                <option value="PRINTING">Printing</option>
+                <option value="DISPLAY">Outdoor display</option>
+                <option value="PRINTING_AND_DISPLAY">Printing and display</option>
+                <option value="GENERAL">General</option>
+              </select>
+            </label>
+            <label className="text-xs font-semibold text-neutral-500 sm:col-span-2">Description
+              <textarea value={templateDescription} onChange={(event) => setTemplateDescription(event.target.value)} maxLength={1000} rows={2} className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2 text-sm text-neutral-800" />
+            </label>
+          </div>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-extrabold text-neutral-800">Stages</h3>
+              <button type="button" onClick={() => setTemplateStages((previous) => [...previous, {
+                key: `${templateType === "DISPLAY" ? "display" : "printing"}_stage_${previous.length + 1}`,
+                name: "",
+                order: previous.length,
+                instructions: "",
+                required: true,
+                evidenceRequired: false,
+                approvalRequired: false,
+                dependsOn: [],
+              }])} className="text-xs font-bold text-brand-red">Add stage</button>
+            </div>
+            {templateStages.map((stage, index) => (
+              <div key={stage.id || `${stage.key}-${index}`} className="grid gap-2 rounded-xl border border-black/8 p-3 sm:grid-cols-2">
+                <input aria-label="Stage key" value={stage.key} onChange={(event) => setTemplateStages((previous) => previous.map((item, position) => position === index ? { ...item, key: event.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, "_") } : item))} placeholder="stage-key" className="rounded-lg border border-black/10 px-2.5 py-2 text-xs" />
+                <input aria-label="Stage name" value={stage.name} onChange={(event) => setTemplateStages((previous) => previous.map((item, position) => position === index ? { ...item, name: event.target.value } : item))} placeholder="Stage name" className="rounded-lg border border-black/10 px-2.5 py-2 text-xs" />
+                <input aria-label="Prerequisite stage keys" value={stage.dependsOn.join(", ")} onChange={(event) => setTemplateStages((previous) => previous.map((item, position) => position === index ? { ...item, dependsOn:event.target.value.split(",").map((key) => key.trim()).filter(Boolean) } : item))} placeholder="Prerequisite stage keys, separated by commas" className="rounded-lg border border-black/10 px-2.5 py-2 text-xs sm:col-span-2" />
+                <textarea aria-label="Stage instructions" value={stage.instructions || ""} onChange={(event) => setTemplateStages((previous) => previous.map((item, position) => position === index ? { ...item, instructions: event.target.value } : item))} placeholder="Instructions" rows={2} className="rounded-lg border border-black/10 px-2.5 py-2 text-xs sm:col-span-2" />
+                <div className="flex flex-wrap gap-3 text-[11px] text-neutral-600 sm:col-span-2">
+                  <label><input type="checkbox" checked={stage.required} onChange={(event) => setTemplateStages((previous) => previous.map((item, position) => position === index ? { ...item, required: event.target.checked } : item))} /> Required</label>
+                  <label><input type="checkbox" checked={stage.evidenceRequired} onChange={(event) => setTemplateStages((previous) => previous.map((item, position) => position === index ? { ...item, evidenceRequired: event.target.checked } : item))} /> Evidence required</label>
+                  <label><input type="checkbox" checked={stage.approvalRequired} onChange={(event) => setTemplateStages((previous) => previous.map((item, position) => position === index ? { ...item, approvalRequired: event.target.checked } : item))} /> Admin approval</label>
+                  <button type="button" disabled={index === 0} onClick={() => setTemplateStages((previous) => { const next = [...previous]; [next[index-1], next[index]] = [next[index], next[index-1]]; return next; })}>Move up</button>
+                  <button type="button" disabled={index === templateStages.length-1} onClick={() => setTemplateStages((previous) => { const next = [...previous]; [next[index+1], next[index]] = [next[index], next[index+1]]; return next; })}>Move down</button>
+                  <button type="button" onClick={() => setTemplateStages((previous) => previous.filter((_, position) => position !== index))} className="ml-auto font-bold text-brand-red">Remove</button>
+                </div>
+              </div>
+            ))}
+            {templateType === "GENERAL" && <p className="text-xs text-neutral-500">General workflows use the existing Work lifecycle and cannot have custom stages.</p>}
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setTemplateEditorOpen(false)} className="rounded-xl border border-black/10 px-4 py-2 text-xs font-bold text-neutral-700"><X className="mr-1 inline h-4 w-4" />Cancel</button>
+            <button type="button" disabled={savingTemplate || !templateName.trim() || (templateType === "GENERAL" && templateStages.length > 0)} onClick={() => void saveTemplate()} className="rounded-xl bg-brand-red px-4 py-2 text-xs font-bold text-white disabled:opacity-40"><Save className="mr-1 inline h-4 w-4" />Save Template</button>
           </div>
         </div>
       </Modal>

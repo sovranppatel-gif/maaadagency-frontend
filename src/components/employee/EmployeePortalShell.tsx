@@ -50,6 +50,8 @@ const navigation: EmployeeNavItem[] = [
   { label: "My Follow-ups", href: "/employee/follow-ups", icon: CalendarClock, group: "Lead Management" },
   { label: "Customer Visits", href: "/employee/visits", icon: MapPin, group: "Lead Management" },
   { label: "My Quotations", href: "/employee/quotations", icon: FileText, group: "Lead Management" },
+  { label:"My Feedback & Complaints",href:"/employee/feedback",icon:MessageSquare,group:"Work Management" },
+  { label:"My Deliveries",href:"/employee/deliveries",icon:ClipboardList,group:"Work Management" },
   { label: "My Tasks / Work Orders", href: "/employee/tasks", icon: ClipboardList, group: "Work Management" },
   { label: "Team Chat", href: "/employee/chat", icon: MessageSquare, group: "Communication" },
   { label: "Emails & Payments", href: "/employee/communications", icon: Mail, group: "Communication" },

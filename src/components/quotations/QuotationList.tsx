@@ -15,6 +15,12 @@ import {
   type Quotation,
   type QuotationStatus,
 } from "@/lib/api/quotations";
+import {
+  advanceStateLabel,
+  poStatusLabel,
+  poStatusTone,
+  type PurchaseOrderStatus,
+} from "@/lib/api/purchaseOrders";
 
 const statuses: Array<QuotationStatus | "All"> = [
   "All",
@@ -60,6 +66,19 @@ export function QuotationList({ audience }: { audience: "admin" | "employee" }) 
     const value = searchParams.get("status");
     return value && statuses.includes(value as QuotationStatus) ? value as QuotationStatus : "All";
   });
+  const [poStatus, setPoStatus] = useState<PurchaseOrderStatus | "AWAITING_VERIFICATION" | "All">(() => {
+    const value = searchParams.get("poStatus");
+    const valid = [
+      "PENDING",
+      "AWAITING_VERIFICATION",
+      "RECEIVED",
+      "UNDER_VERIFICATION",
+      "VERIFIED",
+      "CHANGES_REQUIRED",
+      "NOT_REQUIRED",
+    ];
+    return value && valid.includes(value) ? (value as PurchaseOrderStatus | "AWAITING_VERIFICATION") : "All";
+  });
   const awaitingWorkAssignment = isAdmin && searchParams.get("awaitingWorkAssignment") === "true";
   const [expiringOnly, setExpiringOnly] = useState(false);
   const [expiringSoon, setExpiringSoon] = useState(0);
@@ -75,6 +94,7 @@ export function QuotationList({ audience }: { audience: "admin" | "employee" }) 
         limit: pageSize,
         search: search.trim(),
         status: expiringOnly ? "SENT" : status,
+        poStatus: poStatus === "All" ? undefined : poStatus,
         expiringOnly: expiringOnly ? "true" : undefined,
         awaitingWorkAssignment: awaitingWorkAssignment ? "true" : undefined,
       }),
@@ -98,7 +118,7 @@ export function QuotationList({ audience }: { audience: "admin" | "employee" }) 
     return () => {
       active = false;
     };
-  }, [page, search, status, expiringOnly, awaitingWorkAssignment]);
+  }, [page, search, status, poStatus, expiringOnly, awaitingWorkAssignment]);
 
   function changeFilter(update: () => void) {
     setPage(1);
@@ -168,6 +188,23 @@ export function QuotationList({ audience }: { audience: "admin" | "employee" }) 
               {item === "All" ? "All statuses" : item.replaceAll("_", " ")}
             </option>
           ))}
+        </select>
+        <select
+          value={poStatus}
+          onChange={(event) =>
+            changeFilter(() =>
+              setPoStatus(event.target.value as PurchaseOrderStatus | "AWAITING_VERIFICATION" | "All")
+            )
+          }
+          aria-label="Filter quotations by Purchase Order status"
+          className="rounded-control border border-border bg-surface px-3 py-2 text-sm text-fg"
+        >
+          <option value="All">All PO states</option>
+          <option value="PENDING">PO Pending</option>
+          <option value="AWAITING_VERIFICATION">PO Awaiting Verification</option>
+          <option value="VERIFIED">PO Verified</option>
+          <option value="CHANGES_REQUIRED">PO Changes Required</option>
+          <option value="NOT_REQUIRED">PO Not Required</option>
         </select>
       </section>
 
@@ -253,6 +290,18 @@ export function QuotationList({ audience }: { audience: "admin" | "employee" }) 
                             {pendingVerify && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-[10px] font-bold text-warning">
                                 <ShieldCheck className="h-3 w-3" aria-hidden /> Verify
+                              </span>
+                            )}
+                            {quote.commercialSummary && (
+                              <span
+                                title={
+                                  quote.commercialSummary.poNumber
+                                    ? `PO ${quote.commercialSummary.poNumber} · ${advanceStateLabel(quote.commercialSummary.advanceState)}`
+                                    : advanceStateLabel(quote.commercialSummary.advanceState)
+                                }
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${poStatusTone(quote.commercialSummary.poStatus)}`}
+                              >
+                                {poStatusLabel(quote.commercialSummary.poStatus)}
                               </span>
                             )}
                           </div>

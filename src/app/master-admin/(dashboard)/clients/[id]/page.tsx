@@ -1,5 +1,7 @@
 "use client";
 
+import { FeedbackRelatedSection } from "@/components/feedback/FeedbackIntegration";
+import { DeliveryList } from "@/components/deliveries/DeliveryList";
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
@@ -139,6 +141,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </Card>
         </div>
       </div>
+      <DeliveryList admin compact clientId={client.id} />
+      <FeedbackRelatedSection admin clientId={client.id} />
     </div>
   );
 }

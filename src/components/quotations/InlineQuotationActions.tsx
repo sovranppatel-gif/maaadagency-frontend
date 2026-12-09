@@ -32,6 +32,7 @@ import {
   type FollowUpInterestLevel,
 } from "@/lib/api/followUps";
 import {
+  customerRejectionLabel,
   formatPaise,
   formatQuotationDate,
   getQuotationPdf,
@@ -573,12 +574,14 @@ export function InlineQuotationActions({
       {quotation.status === "REJECTED" && quotation.customerDecisionStatus && (
         <div className="rounded-control border border-danger/30 bg-danger-soft/40 px-3 py-2 text-xs text-fg space-y-1">
           <p className="font-bold text-danger">
-            Customer Response: {quotation.customerDecisionStatus.replaceAll("_", " ")}
-            {quotation.rejectionCategory ? ` · ${quotation.rejectionCategory}` : ""}
+            Customer Response: {quotation.customerDecisionStatus.replaceAll("_", " ")} ·{" "}
+            {quotation.rejectionCategory
+              ? customerRejectionLabel(quotation.rejectionCategory)
+              : "Reason: Not Recorded"}
           </p>
-          {quotation.customerDecision?.note && (
-            <p className="text-muted">{quotation.customerDecision.note}</p>
-          )}
+          <p className="text-muted">
+            {quotation.rejectionReason || quotation.customerDecision?.note || "Not Recorded"}
+          </p>
           <div className="flex flex-wrap gap-3 text-[11px] text-muted">
             {quotation.customerDecision?.decidedAt && (
               <span>Date: {formatDate(quotation.customerDecision.decidedAt)}</span>

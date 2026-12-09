@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Loader2, Paperclip } from "lucide-react";
 import { Modal } from "./ui/Modal";
 import { Avatar } from "./ui/Avatar";
@@ -9,6 +9,8 @@ import { sortEmployeesForAssignment } from "@/lib/api/employees";
 import { useDirectory } from "@/lib/directory";
 import type { Priority, Work } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { ExecutionSetupFields, executionSetupPayload, type ExecutionSetup } from "@/components/work/ExecutionSetupFields";
+import { getExecutionTemplates, type ExecutionWorkflowTemplate } from "@/lib/api/executionWorkflows";
 
 const priorities: Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 
@@ -22,6 +24,7 @@ export function CreateWorkModal({
   onCreate: (data: Partial<Work>) => Promise<void> | void;
 }) {
   const { clients, employees, services } = useDirectory();
+  const [workflowTemplates, setWorkflowTemplates] = useState<ExecutionWorkflowTemplate[]>([]);
   const [clientId, setClientId] = useState("");
   const [service, setService] = useState("");
   const [title, setTitle] = useState("");
@@ -29,8 +32,18 @@ export function CreateWorkModal({
   const [deadline, setDeadline] = useState("");
   const [priority, setPriority] = useState<Priority>("MEDIUM");
   const [employeeId, setEmployeeId] = useState("");
+  const [executionWorkflowTemplateId, setExecutionWorkflowTemplateId] = useState("");
+  const [executionSetup, setExecutionSetup] = useState<ExecutionSetup>({printingItems:[],displayLocations:[]});
+  const workflowType = workflowTemplates.find((template) => template.id === executionWorkflowTemplateId)?.workflowType || "GENERAL";
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    getExecutionTemplates()
+      .then(setWorkflowTemplates)
+      .catch(() => setWorkflowTemplates([]));
+  }, [open]);
 
   function reset() {
     setClientId("");
@@ -40,6 +53,8 @@ export function CreateWorkModal({
     setDeadline("");
     setPriority("MEDIUM");
     setEmployeeId("");
+    setExecutionWorkflowTemplateId("");
+    setExecutionSetup({printingItems:[],displayLocations:[]});
   }
 
   async function handleSubmit() {
@@ -54,6 +69,8 @@ export function CreateWorkModal({
       deadline,
       priority,
       employeeId: employeeId || undefined,
+      executionWorkflowTemplateId: executionWorkflowTemplateId || undefined,
+      ...executionSetupPayload(workflowType, executionSetup),
     });
     setSubmitting(false);
     setDone(true);
@@ -100,7 +117,11 @@ export function CreateWorkModal({
               <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-neutral-500">Service</label>
               <select
                 value={service}
-                onChange={(e) => setService(e.target.value)}
+                onChange={(e) => {
+                  const selectedService = e.target.value;
+                  setService(selectedService);
+                  setExecutionWorkflowTemplateId(services.find((item) => item.name === selectedService)?.workflowTemplateId || "");
+                }}
                 className="w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm text-neutral-800 outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/20"
               >
                 <option value="">Select service</option>
@@ -113,6 +134,24 @@ export function CreateWorkModal({
             </div>
           </div>
 
+          <div>
+            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-neutral-500">Execution Workflow</label>
+            <select
+              value={executionWorkflowTemplateId}
+              onChange={(e) => setExecutionWorkflowTemplateId(e.target.value)}
+              className="w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm text-neutral-800 outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/20"
+            >
+              <option value="">Use the selected service mapping</option>
+              {workflowTemplates.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {template.name} · {template.workflowType.replaceAll("_", " ")}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-[11px] text-neutral-500">Service mapping is used automatically unless you select another template.</p>
+          </div>
+
+          {workflowType !== "GENERAL" && <ExecutionSetupFields type={workflowType} value={executionSetup} onChange={setExecutionSetup} />}
           <div>
             <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-neutral-500">Requirement Title</label>
             <input

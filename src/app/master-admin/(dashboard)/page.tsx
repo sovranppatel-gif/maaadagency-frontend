@@ -24,8 +24,11 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
+import { FeedbackIndicators } from "@/components/feedback/FeedbackIntegration";
+import { DeliveryDashboardIndicators } from "@/components/deliveries/WorkDeliverySection";
 import { StatCard } from "@/components/master-admin/StatCard";
 import { WorkflowPanel } from "@/components/master-admin/WorkflowPanel";
+import { PendingActionCenter } from "@/components/master-admin/PendingActionCenter";
 import { WhatsAppOverviewCard } from "@/components/master-admin/WhatsAppOverviewCard";
 import { LeadTable } from "@/components/master-admin/LeadTable";
 import { BarChart } from "@/components/master-admin/charts/BarChart";
@@ -33,6 +36,7 @@ import { DonutChart } from "@/components/master-admin/charts/DonutChart";
 import { Card, CardHeader } from "@/components/master-admin/ui/Card";
 import { LEAD_QUALITIES, QualityBadge } from "@/components/master-admin/ui/QualityBadge";
 import { useAuth } from "@/lib/auth-context";
+import { getWorkStats } from "@/lib/api/works";
 import { getLeads, getLeadStats, type LeadStats } from "@/lib/api/leads";
 import { getDashboardSummary, type DashboardSummary } from "@/lib/api/analytics";
 import { getWhatsAppStatus } from "@/lib/api/whatsapp";
@@ -98,6 +102,7 @@ export default function DashboardPage() {
   const [summaryError, setSummaryError] = useState("");
   const [period, setPeriod] = useState<DashboardPeriod>("thisMonth");
   const [financialRange, setFinancialRange] = useState<DashboardRange>(() => dashboardRange("thisMonth"));
+  const [executionStats, setExecutionStats] = useState<Record<string, number> | null>(null);
   const [leadStats, setLeadStats] = useState<LeadStats | null>(null);
   const [visitStats, setVisitStats] = useState<VisitStats | null>(null);
   const [connected, setConnected] = useState(false);
@@ -112,6 +117,7 @@ export default function DashboardPage() {
       })
       .catch(() => setLoading(false));
     getLeadStats().then(setLeadStats).catch(() => setLeadStats(null));
+    getWorkStats().then((stats) => setExecutionStats(stats.execution || {})).catch(() => setExecutionStats(null));
     getVisitStats().then(setVisitStats).catch(() => setVisitStats(null));
     getWhatsAppStatus()
       .then((s) => setConnected(s.connected))
@@ -318,15 +324,17 @@ export default function DashboardPage() {
       <section>
         <Card>
         <CardHeader title="Business Operations" subtitle="Current operational counts across leads, clients, work, quotations, and the team." />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <StatCard icon={Inbox} label="Total Leads" value={totalLeadsCount} tone="red" href="/master-admin/leads" />
           <StatCard icon={Sparkles} label="New Leads" value={newLeads} href="/master-admin/leads?status=New" tone="accent" />
-          <StatCard icon={Users} label="Active Clients" value={summary?.business?.activeClients ?? 0} href="/master-admin/client-finances" tone="info" />
+          <StatCard icon={CalendarClock} label="Follow-ups Due" value={summary?.followUpsDueToday ?? followUpReport?.dueToday ?? 0} href="/master-admin/follow-ups" tone="warning" />
+          <StatCard icon={FileText} label="Accepted Deals" value={summary?.acceptedQuotations ?? 0} href="/master-admin/quotations?status=ACCEPTED" tone="success" />
           <StatCard icon={Activity} label="Active Work" value={summary?.activeWork ?? 0} href="/master-admin/work" tone="accent" />
           <StatCard icon={Clock} label="Pending Work Review" value={summary?.pendingReview ?? 0} href="/master-admin/work?status=SUBMITTED" tone="warning" />
           <StatCard icon={CheckCircle2} label="Completed Work" value={summary?.completed ?? 0} href="/master-admin/work?status=COMPLETED" tone="success" />
           <StatCard icon={Users} label="Active Employees" value={summary?.employees ?? 0} href="/master-admin/employees" tone="neutral" />
-          <StatCard icon={FileText} label="Accepted Quotations" value={summary?.acceptedQuotations ?? 0} href="/master-admin/quotations?status=ACCEPTED" tone="success" />
+          <StatCard icon={Users} label="Active Clients" value={summary?.business?.activeClients ?? 0} href="/master-admin/client-finances" tone="info" />
+          <StatCard icon={Clock} label="Pending Deliveries" value={summary?.pendingDeliveries ?? 0} href="/master-admin/deliveries" tone="info" />
         </div>
         </Card>
       </section>
@@ -390,32 +398,7 @@ export default function DashboardPage() {
         </section>
       )}
 
-      <Card>
-        <CardHeader title="Pending Action Center" subtitle="Live queues needing review or follow-up." />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {[
-            ...(user?.role === "MASTER_ADMIN" ? [
-              { label: "Pending payment verification", value: summary?.business?.pendingActions.pendingPaymentVerifications ?? 0, detail: amountLabel(summary?.business?.pendingActions.pendingVerificationAmountPaise), href: "/master-admin/payments?pendingVerificationOnly=true" },
-              { label: "Overdue client payments", value: summary?.business?.pendingActions.overdueClientPayments ?? 0, detail: amountLabel(summary?.business?.pendingActions.overdueClientPaymentAmountPaise), href: "/master-admin/client-finances?overdueOnly=true" },
-            ] : []),
-            { label: "Quotations pending approval", value: summary?.business?.pendingActions.pendingQuotationApproval ?? 0, href: "/master-admin/quotations?status=PENDING_APPROVAL" },
-            { label: "Accepted quotations awaiting work", value: summary?.business?.pendingActions.acceptedAwaitingWorkAssignment ?? 0, href: "/master-admin/quotations?status=ACCEPTED&awaitingWorkAssignment=true" },
-            { label: "Work pending review", value: summary?.business?.pendingActions.workPendingReview ?? 0, href: "/master-admin/work?status=SUBMITTED" },
-            ...(user?.role === "MASTER_ADMIN" ? [
-              { label: "Invoice approvals pending", value: summary?.business?.pendingActions.invoiceApprovalsPending ?? 0, href: "/master-admin/invoices?status=PENDING_APPROVAL" },
-            ] : []),
-            { label: "Deadline extensions pending", value: summary?.business?.pendingActions.pendingDeadlineExtensions ?? 0, href: "/master-admin/work?deadlineExtensionStatus=PENDING" },
-            { label: "Active work blockers", value: summary?.business?.pendingActions.activeWorkBlockers ?? 0, href: "/master-admin/work?blockerStatus=ACTIVE" },
-            { label: "Overdue follow-ups", value: summary?.business?.pendingActions.overdueFollowUps ?? 0, href: "/master-admin/follow-ups?bucket=overdue" },
-          ].map((item) => (
-            <Link key={item.label} href={item.href} className="rounded-control border border-border bg-surface-2/50 p-3 transition-colors hover:border-accent/40 hover:bg-accent-soft">
-              <p className="font-num text-2xl font-extrabold text-fg tabular-nums">{item.value}</p>
-              <p className="mt-1 text-xs font-semibold leading-tight text-muted">{item.label}</p>
-              {"detail" in item && item.detail && <p className="mt-1 text-[10px] font-semibold text-muted">{item.detail}</p>}
-            </Link>
-          ))}
-        </div>
-      </Card>
+      <PendingActionCenter summary={summary} isMasterAdmin={user?.role === "MASTER_ADMIN"} />
 
       {/* Phase 6: Lead-to-Work Conversion Pulse */}
       <Card>
@@ -452,6 +435,15 @@ export default function DashboardPage() {
         </div>
       </Card>
 
+      {executionStats && <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">{[
+        ["printingInProgress", "Printing in progress", "PRINTING_IN_PROGRESS"],
+        ["pendingInstallations", "Pending installations", "INSTALLATION_PENDING"],
+        ["liveDisplays", "Live displays", "DISPLAY_LIVE"],
+        ["campaignsExpiringSoon", "Campaigns expiring soon", "CAMPAIGN_EXPIRING_SOON"],
+        ["readyForDelivery", "Ready for delivery", "READY_FOR_DELIVERY"],
+      ].map(([key,label,filter]) => <Link href={`/master-admin/work?executionFilter=${filter}`} key={key} className="rounded-xl border border-border bg-surface p-3"><p className="text-xs text-muted">{label}</p><p className="mt-1 text-xl font-extrabold">{executionStats[key] || 0}</p></Link>)}</div>}
+      <DeliveryDashboardIndicators />
+      <FeedbackIndicators admin />
       <WorkflowPanel counts={summary?.business?.workflowStageCounts ?? {}} />
 
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">

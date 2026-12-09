@@ -17,9 +17,12 @@ import {
   XCircle,
 } from "lucide-react";
 import { QuotationEditor } from "./QuotationEditor";
+import { CommercialConfirmationSection } from "./CommercialConfirmationSection";
 import { ConvertToWorkModal } from "./ConvertToWorkModal";
 import { CustomerResponseModal } from "./CustomerResponseModal";
 import {
+  CUSTOMER_REJECTION_CATEGORIES,
+  customerRejectionLabel,
   approveQuotation,
   expireQuotation,
   formatPaise,
@@ -29,7 +32,6 @@ import {
   getActiveSentQuotationVersion,
   getAcceptedQuotationVersion,
   parseRupeesToPaise,
-  QUOTATION_REJECTION_CATEGORIES,
   recordCustomerDecision,
   recordQuotationSent,
   rejectQuotation,
@@ -124,7 +126,8 @@ export function QuotationDetail({
   const [requestedAmountInput, setRequestedAmountInput] = useState("");
   const [requestedChanges, setRequestedChanges] = useState("");
   const [changeFollowUpDate, setChangeFollowUpDate] = useState("");
-  const [rejectionCategory, setRejectionCategory] = useState<string>(QUOTATION_REJECTION_CATEGORIES[0]);
+  const [rejectionCategory, setRejectionCategory] = useState<string>("");
+  const [decisionDate, setDecisionDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
 
   // Verification / conversion state
   const [convertOpen, setConvertOpen] = useState(false);
@@ -245,6 +248,19 @@ export function QuotationDetail({
     }
 
     if (decisionMode === "REJECTED") {
+      const trimmedRemarks = reason.trim();
+      if (!rejectionCategory) {
+        setError("Select a customer rejection category.");
+        return;
+      }
+      if (trimmedRemarks.length < 5) {
+        setError("Enter meaningful customer rejection remarks (at least 5 characters).");
+        return;
+      }
+      if (!decisionDate) {
+        setError("Select the customer decision date.");
+        return;
+      }
       await runAction(
         "customer_reject",
         (key) =>
@@ -252,10 +268,13 @@ export function QuotationDetail({
             quotation.id,
             {
               decision: "REJECTED",
+              version: quotation.version,
               evidenceType,
               evidenceReference: evidenceReference.trim(),
               rejectionCategory,
-              note: reason.trim() || rejectionCategory,
+              note: trimmedRemarks,
+              rejectionRemarks: trimmedRemarks,
+              decidedAt: new Date(`${decisionDate}T12:00:00`).toISOString(),
             },
             key
           ),
@@ -639,6 +658,17 @@ export function QuotationDetail({
           </div>
         )}
 
+      {/* Commercial Confirmation & Purchase Order */}
+      {acceptedVersion && (
+        <CommercialConfirmationSection
+          quotation={quotation}
+          audience={audience}
+          onUpdated={(nextQuote) => {
+            if (nextQuote) setQuotation(nextQuote);
+          }}
+        />
+      )}
+
       {/* Lead Scope, Deliverables & Terms (if any) */}
 
         {(expiresSoon || (quotation.status === "SENT" && isExpiredByDate)) && (
@@ -673,11 +703,12 @@ export function QuotationDetail({
           </div>
         )}
 
-        {quotation.rejectionReason && (
+        {(quotation.rejectionReason || (quotation.status === "REJECTED" && quotation.rejectionType === "CUSTOMER")) && (
           <p className="mt-4 rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger">
             <strong>{quotation.rejectionType === "CUSTOMER" ? "Customer response:" : "Approval decision:"}</strong>{" "}
-            {quotation.rejectionCategory ? `[${quotation.rejectionCategory}] ` : ""}
-            {quotation.rejectionReason}
+            {quotation.rejectionType === "CUSTOMER"
+              ? `[${customerRejectionLabel(quotation.rejectionCategory)}] ${quotation.rejectionReason || "Not Recorded"}`
+              : `${quotation.rejectionCategory ? `[${quotation.rejectionCategory}] ` : ""}${quotation.rejectionReason || ""}`}
           </p>
         )}
 
@@ -1110,28 +1141,50 @@ export function QuotationDetail({
                 )}
 
                 {decisionMode === "REJECTED" && (
-                  <label className="text-xs font-semibold text-muted sm:col-span-2">
-                    Rejection category *
-                    <select
-                      value={rejectionCategory}
-                      onChange={(e) => setRejectionCategory(e.target.value)}
-                      className="mt-1 w-full rounded-control border border-border bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-accent"
-                    >
-                      {QUOTATION_REJECTION_CATEGORIES.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <>
+                    <label className="text-xs font-semibold text-muted">
+                      Rejection category *
+                      <select
+                        required
+                        value={rejectionCategory}
+                        onChange={(e) => setRejectionCategory(e.target.value)}
+                        className="mt-1 w-full rounded-control border border-border bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-accent"
+                      >
+                        <option value="">Select rejection category…</option>
+                        {CUSTOMER_REJECTION_CATEGORIES.map((cat) => (
+                          <option key={cat.code} value={cat.code}>
+                            {cat.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="text-xs font-semibold text-muted">
+                      Customer decision date *
+                      <input
+                        type="date"
+                        required
+                        value={decisionDate}
+                        onChange={(e) => setDecisionDate(e.target.value)}
+                        className="mt-1 w-full rounded-control border border-border bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-accent"
+                      />
+                    </label>
+                  </>
                 )}
 
                 <label className="text-xs font-semibold text-muted sm:col-span-2">
-                  Decision remarks / customer comments
+                  {decisionMode === "REJECTED"
+                    ? "Detailed customer rejection remarks * (min 5 characters)"
+                    : "Decision remarks / customer comments"}
                   <input
                     value={reason}
+                    required={decisionMode === "REJECTED"}
+                    minLength={decisionMode === "REJECTED" ? 5 : undefined}
                     onChange={(event) => setReason(event.target.value)}
-                    placeholder="Summary of customer conversation or confirmation note..."
+                    placeholder={
+                      decisionMode === "REJECTED"
+                        ? "Required: specify customer's rejection reason for v" + quotation.version
+                        : "Summary of customer conversation or confirmation note..."
+                    }
                     maxLength={2000}
                     className="mt-1 w-full rounded-control border border-border bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-accent"
                   />
@@ -1140,7 +1193,11 @@ export function QuotationDetail({
 
               <button
                 type="button"
-                disabled={working}
+                disabled={
+                  working ||
+                  (decisionMode === "REJECTED" &&
+                    (!rejectionCategory || reason.trim().length < 5 || !decisionDate))
+                }
                 onClick={() => void handleSubmitCustomerDecision()}
                 className="inline-flex items-center gap-2 rounded-control bg-accent px-4 py-2 text-xs font-bold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
               >

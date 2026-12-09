@@ -50,7 +50,9 @@ function LeadsPageInner() {
     (searchParams.get("quality") as LeadQuality | "UNCLASSIFIED") || "All"
   );
   const [service, setService] = useState("All");
-  const [employeeId, setEmployeeId] = useState("All");
+  const [employeeId, setEmployeeId] = useState(
+    searchParams.get("employeeId") || (searchParams.get("unassigned") === "true" ? "unassigned" : "All")
+  );
   const [creationSource, setCreationSource] = useState<CreationSource | "All">(
     (searchParams.get("creationSource") as CreationSource) || "All"
   );

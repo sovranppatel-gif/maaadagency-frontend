@@ -59,7 +59,7 @@ export function WorkTable({
                 <tr key={work.id} className="border-b border-border transition-colors last:border-0 hover:bg-surface-2/60">
                   <td className="whitespace-nowrap px-3 py-3 font-num text-xs text-muted">{work.id}</td>
                   <td className="px-3 py-3">
-                    <p className="max-w-[220px] truncate font-bold text-fg">{work.title}</p>
+                    <p className="max-w-[220px] truncate font-bold text-fg">{work.title}</p><p className="text-[10px] text-muted">Delivery: {work.deliverySummary?.status?.replaceAll("_"," ") || "Not Recorded"}</p>
                     <p className="text-xs text-muted">{work.clientName}</p>
                   </td>
                   <td className="whitespace-nowrap px-3 py-3">
@@ -116,7 +116,7 @@ export function WorkTable({
             <div key={work.id} className="rounded-card border border-border bg-surface p-3.5">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-sm font-bold text-fg">{work.title}</p>
+                  <p className="text-sm font-bold text-fg">{work.title}</p><p className="text-[10px] text-muted">Delivery: {work.deliverySummary?.status?.replaceAll("_"," ") || "Not Recorded"}</p>
                   <p className="text-xs text-muted">{work.clientName}</p>
                 </div>
                 <StatusBadge status={work.status} />

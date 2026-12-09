@@ -4,6 +4,8 @@ import type { Priority, Work, WorkStatus } from "@/lib/types";
 import { http, toQueryString, ApiError } from "../http";
 
 export interface WorkFilters {
+  workflowType?: "All" | import("@/lib/types").ExecutionWorkflowType;
+  executionFilter?: string;
   search?: string;
   status?: WorkStatus | "All";
   priority?: Priority | "All";
@@ -13,11 +15,13 @@ export interface WorkFilters {
   limit?: number;
   sort?: string;
   upcomingOnly?: "true" | "false";
+  overdueOnly?: "true" | "false";
   deadlineExtensionStatus?: "PENDING" | "APPROVED" | "REJECTED";
   blockerStatus?: "ACTIVE" | "RESOLVED";
 }
 
 export interface WorkStats {
+  execution?: Record<string, number>;
   total: number;
   UNASSIGNED: number;
   ASSIGNED: number;

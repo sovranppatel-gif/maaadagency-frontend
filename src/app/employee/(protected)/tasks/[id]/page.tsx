@@ -8,6 +8,9 @@ import { StatusBadge } from "@/components/master-admin/ui/StatusBadge";
 import { uploadWorkDeliverables } from "@/lib/api/files";
 import { getWork, reportWorkBlocker, requestWorkDeadlineExtension, submitWorkVersion, toggleWorkChecklistItem, updateWorkProgress } from "@/lib/api/works";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { DeliveryList } from "@/components/deliveries/DeliveryList";
+import { ExecutionWorkflowPanel } from "@/components/work/ExecutionWorkflowPanel";
+import { useAuth } from "@/lib/auth-context";
 import type { Work } from "@/lib/types";
 
 const lifecycle = ["ASSIGNED", "IN_PROGRESS", "SUBMITTED", "APPROVED", "COMPLETED"];
@@ -15,6 +18,7 @@ const blockerCategories = ["Waiting for client information","Waiting for approva
 
 export default function EmployeeTaskDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const { user } = useAuth();
   const [work, setWork] = useState<Work | null | undefined>(undefined);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -107,7 +111,7 @@ export default function EmployeeTaskDetailPage({ params }: { params: Promise<{ i
   if (work === null) return <div className="rounded-card border border-border bg-surface p-6"><h1 className="font-bold">Work order not found or access revoked</h1><Link href="/employee/tasks" className="mt-3 inline-flex items-center gap-2 text-sm text-accent"><ArrowLeft className="h-4 w-4" />Back to My Tasks</Link></div>;
   if (work === undefined) return <p className="py-16 text-center text-sm text-muted">{error || "Loading task…"}</p>;
 
-  const canUpdate = ["ASSIGNED","IN_PROGRESS","CHANGES_REQUESTED"].includes(work.status);
+  const canUpdate = work.employeeId === user?.employeeId && ["ASSIGNED","IN_PROGRESS","CHANGES_REQUESTED"].includes(work.status);
   const checklist = [...(work.checklist || [])].sort((a,b) => a.displayOrder-b.displayOrder);
   const completedChecklist = checklist.filter((item) => item.completed).length;
   const checklistPercent = checklist.length ? Math.round((completedChecklist/checklist.length)*100) : null;
@@ -181,6 +185,9 @@ export default function EmployeeTaskDetailPage({ params }: { params: Promise<{ i
       {extensionOpen && <section className="rounded-card border border-border bg-surface p-5"><h2 className="text-sm font-extrabold">Request Deadline Extension</h2><form onSubmit={submitExtension} className="mt-3 space-y-3"><p className="text-xs text-muted">Current deadline: {formatDate(work.deadline)}</p><input required type="date" value={requestedDeadline} onChange={(e)=>setRequestedDeadline(e.target.value)} className="rounded-control border border-border px-3 py-2 text-sm" /><textarea required rows={3} value={extensionReason} onChange={(e)=>setExtensionReason(e.target.value)} placeholder="Reason" className="w-full rounded-control border border-border px-3 py-2 text-sm" /><div className="flex gap-2"><button disabled={busy==="extension"} className="rounded-control bg-accent px-4 py-2 text-xs font-bold text-accent-fg">Request Extension</button><button type="button" onClick={()=>setExtensionOpen(false)} className="rounded-control border border-border px-4 py-2 text-xs font-bold">Cancel</button></div></form></section>}
 
       {(work.submissions?.length || 0) > 0 && <section className="rounded-card border border-border bg-surface p-5"><h2 className="flex items-center gap-2 text-sm font-extrabold"><History className="h-4 w-4" />Submission History</h2><div className="mt-3 space-y-2">{[...(work.submissions || [])].reverse().map((submission)=><article key={submission.id} className="rounded-control border border-border p-3"><div className="flex items-center justify-between gap-2"><b className="text-sm">Version {submission.version}</b><span className="text-xs text-muted">{submission.reviewStatus.replaceAll("_"," ")}</span></div><p className="mt-1 text-sm">{submission.summary}</p>{submission.feedback && <p className="mt-2 text-xs text-warning">Feedback: {submission.feedback}</p>}<p className="mt-1 text-xs text-muted">{formatDateTime(submission.submittedAt)}</p>{submission.externalLinks?.map((link)=><a key={link.url} href={link.url} target="_blank" rel="noreferrer" className="mt-1 flex items-center gap-1 text-xs text-accent"><ExternalLink className="h-3 w-3" />{link.label || link.url}</a>)}</article>)}</div></section>}
+
+      <ExecutionWorkflowPanel work={work} onChanged={load} />
+      <DeliveryList compact workId={work.id} />
 
       <section className="rounded-card border border-border bg-surface p-5"><h2 className="flex items-center gap-2 text-sm font-extrabold"><History className="h-4 w-4" />Recent Activity</h2><div className="mt-3 space-y-2">{[...(work.activity || [])].reverse().slice(0,8).map((item)=><div key={item.id} className="border-b border-border pb-2 text-xs last:border-0"><div className="flex justify-between gap-2"><b>{item.label}</b><span className="text-muted">{formatDateTime(item.timestamp)}</span></div>{item.description && <p className="mt-1 text-muted">{item.description}</p>}</div>)}</div></section>
     </div>

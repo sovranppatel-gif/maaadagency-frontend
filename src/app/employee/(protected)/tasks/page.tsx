@@ -205,12 +205,12 @@ export default function EmployeeTasksPage() {
                 </thead>
                 <tbody>
                   {works.map((work) => {
-                    const progress = Math.min(100, Math.max(0, work.progress));
+                    const progress = Math.min(100, Math.max(0, work.executionWorkflow?.workflowType && work.executionWorkflow.workflowType !== "GENERAL" ? work.executionSummary?.overallProgress ?? 0 : work.progress));
                     return (
                       <tr key={work.id} className="border-b border-border transition-colors last:border-0 hover:bg-surface-2/60">
                         <td className="px-4 py-3">
                           <Link href={`/employee/tasks/${work.code ?? work.id}`} className="group block">
-                            <p className="max-w-[240px] truncate font-bold text-fg group-hover:text-accent">{work.title}</p>
+                            <p className="max-w-[240px] truncate font-bold text-fg group-hover:text-accent">{work.title}</p><p className="text-[10px] text-muted">Delivery: {work.deliverySummary?.status?.replaceAll("_"," ") || "Not Recorded"}</p><p className="text-[10px] text-muted">{work.executionWorkflow?.workflowType?.replaceAll("_"," ") || "GENERAL"} ? {work.executionSummary?.currentStage?.name || "Work execution"} ? {work.operationalAssignments?.filter((item) => item.status === "ACTIVE").map((item) => item.scope).join(", ") || "Primary work responsibility"}</p>
                             <p className="font-num text-xs text-muted">{work.code ?? "TASK"}</p>
                           </Link>
                         </td>
@@ -238,13 +238,13 @@ export default function EmployeeTasksPage() {
 
             <ul className="divide-y divide-border md:hidden">
               {works.map((work) => {
-                const progress = Math.min(100, Math.max(0, work.progress));
+                const progress = Math.min(100, Math.max(0, work.executionWorkflow?.workflowType && work.executionWorkflow.workflowType !== "GENERAL" ? work.executionSummary?.overallProgress ?? 0 : work.progress));
                 return (
                   <li key={work.id}>
                     <Link href={`/employee/tasks/${work.code ?? work.id}`} className="block p-4 transition-colors hover:bg-surface-2/60">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <h2 className="truncate text-sm font-bold text-fg">{work.title}</h2>
+                          <h2 className="truncate text-sm font-bold text-fg">{work.title}</h2><p className="text-xs text-muted">Delivery: {work.deliverySummary?.status?.replaceAll("_"," ") || "Not Recorded"}</p><p className="text-xs text-muted">{work.executionWorkflow?.workflowType?.replaceAll("_"," ") || "GENERAL"} ? {work.executionSummary?.currentStage?.name} ? {work.operationalAssignments?.filter((item) => item.status === "ACTIVE").map((item) => item.scope).join(", ") || "Primary work responsibility"}</p>
                           <p className="mt-0.5 text-xs text-muted">
                             {work.code ?? "Task"} · {work.clientName}
                           </p>

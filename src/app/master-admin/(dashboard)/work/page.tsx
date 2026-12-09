@@ -10,8 +10,7 @@ import { Card } from "@/components/master-admin/ui/Card";
 import { Pagination } from "@/components/master-admin/ui/Pagination";
 import { EmptyState } from "@/components/master-admin/ui/EmptyState";
 import { useToast } from "@/components/master-admin/ui/ToastProvider";
-import { usePagination } from "@/lib/usePagination";
-import { getWorks, assignWork, createWork, markCompleted, type WorkFilters } from "@/lib/api/works";
+import { getWorksPage, getWorkStats, type WorkStats, assignWork, createWork, markCompleted, type WorkFilters } from "@/lib/api/works";
 import { useDirectory } from "@/lib/directory";
 import type { Work, WorkStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -30,8 +29,16 @@ function WorkPageInner() {
   const searchParams = useSearchParams();
   const [works, setWorks] = useState<Work[]>([]);
   const [loading, setLoading] = useState(true);
+  const [page,setPage] = useState(1);
+  const [totalPages,setTotalPages] = useState(1);
+  const [totalItems,setTotalItems] = useState(0);
+  const [stats,setStats] = useState<WorkStats | null>(null);
+  const pageSize = 8;
   const [search, setSearch] = useState("");
+  const [workflowType, setWorkflowType] = useState<WorkFilters["workflowType"]>("All");
+  const [executionFilter, setExecutionFilter] = useState(searchParams.get("executionFilter") || "");
   const [status, setStatus] = useState<WorkStatus | "All">((searchParams.get("status") as WorkStatus) || "All");
+  const [overdueOnly] = useState<"true" | "">(searchParams.get("overdueOnly") === "true" ? "true" : "");
   const [deadlineExtensionStatus] = useState<"PENDING" | "">(
     searchParams.get("deadlineExtensionStatus") === "PENDING" ? "PENDING" : ""
   );
@@ -44,15 +51,15 @@ function WorkPageInner() {
   const { employeeById } = useDirectory();
 
   const filters: WorkFilters = useMemo(
-    () => ({ search, status, deadlineExtensionStatus: deadlineExtensionStatus || undefined, blockerStatus: blockerStatus || undefined }),
-    [search, status, deadlineExtensionStatus, blockerStatus]
+    () => ({ page, limit: pageSize, search, status, workflowType, executionFilter: executionFilter || undefined, overdueOnly: overdueOnly || undefined, deadlineExtensionStatus: deadlineExtensionStatus || undefined, blockerStatus: blockerStatus || undefined }),
+    [page, search, status, workflowType, executionFilter, overdueOnly, deadlineExtensionStatus, blockerStatus]
   );
 
   useEffect(() => {
     let active = true;
-    getWorks(filters)
-      .then((data) => {
-        if (active) setWorks(data);
+    Promise.all([getWorksPage(filters),getWorkStats()])
+      .then(([data, counts]) => {
+        if (active) {setWorks(data.works); setTotalPages(data.meta.totalPages); setTotalItems(data.meta.total); setStats(counts);}
       })
       .catch((error) => {
         if (active) push({ kind: "error", title: "Could not load work items", description: error instanceof Error ? error.message : "Please try again." });
@@ -65,11 +72,10 @@ function WorkPageInner() {
     };
   }, [filters, push]);
 
-  const { page, setPage, totalPages, pageItems, totalItems, pageSize } = usePagination(works, 8);
 
   async function refreshAll() {
-    const data = await getWorks(filters);
-    setWorks(data);
+    const [data,counts] = await Promise.all([getWorksPage(filters),getWorkStats()]);
+    setWorks(data.works); setTotalPages(data.meta.totalPages); setTotalItems(data.meta.total); setStats(counts);
   }
 
   async function handleAssign(employeeId: string) {
@@ -90,12 +96,12 @@ function WorkPageInner() {
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
         {statusTabs.map((tab) => {
-          const count = tab.value === "All" ? works.length : works.filter((w) => w.status === tab.value).length;
+          const count = tab.value === "All" ? stats?.total ?? 0 : stats?.[tab.value] ?? 0;
           return (
             <button
               key={tab.value}
               type="button"
-              onClick={() => setStatus(tab.value)}
+              onClick={() => {setPage(1); setStatus(tab.value);}}
               className={cn(
                 "flex flex-col items-start gap-2 rounded-2xl border p-3.5 text-left transition-colors",
                 status === tab.value ? "border-brand-red bg-red-50/50" : "border-black/6 bg-white hover:bg-neutral-50"
@@ -107,6 +113,10 @@ function WorkPageInner() {
             </button>
           );
         })}
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <label className="text-xs">Workflow<select aria-label="Workflow filter" value={workflowType} onChange={(event) => {setPage(1);setWorkflowType(event.target.value as WorkFilters["workflowType"]);}} className="ml-2 rounded-lg border border-border bg-surface p-2">{["All", "GENERAL", "PRINTING", "DISPLAY", "PRINTING_AND_DISPLAY"].map((value) => <option key={value} value={value}>{value === "All" ? "All Work" : value.replaceAll("_", " ")}</option>)}</select></label>
+        <label className="text-xs">Execution status<select aria-label="Execution status filter" value={executionFilter} onChange={(event) => {setPage(1);setExecutionFilter(event.target.value);}} className="ml-2 rounded-lg border border-border bg-surface p-2"><option value="">All execution statuses</option>{["PRINTING_PENDING", "PRINTING_IN_PROGRESS", "QUALITY_CHECK_PENDING", "INSTALLATION_PENDING", "INSTALLATION_IN_PROGRESS", "DISPLAY_LIVE", "CAMPAIGN_EXPIRING_SOON", "CAMPAIGN_COMPLETED", "READY_FOR_DELIVERY"].map((value) => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}</select></label>
       </div>
       {(deadlineExtensionStatus || blockerStatus) && (
         <p className="rounded-xl border border-accent/20 bg-accent-soft px-4 py-2 text-sm text-accent">
@@ -120,7 +130,7 @@ function WorkPageInner() {
             <Search className="h-4 w-4 shrink-0 text-neutral-400" />
             <input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {setPage(1);setSearch(e.target.value);}}
               placeholder="Search work by title, client, ID..."
               className="w-full bg-transparent text-sm outline-none placeholder:text-neutral-400"
             />
@@ -143,7 +153,7 @@ function WorkPageInner() {
           <EmptyState icon={Layers} title="No work items found" description="Try a different filter or create a new work item." />
         ) : (
           <>
-            <WorkTable works={pageItems} onAssign={setAssignTarget} onComplete={handleComplete} />
+            <WorkTable works={works} onAssign={setAssignTarget} onComplete={handleComplete} />
             <div className="pt-4">
               <Pagination page={page} totalPages={totalPages} onChange={setPage} totalItems={totalItems} pageSize={pageSize} />
             </div>

@@ -18,6 +18,10 @@ export async function createService(data: Partial<ServiceItem>): Promise<Service
   return http.post<ServiceItem>("/services", data);
 }
 
+export async function updateService(id: string, data: Partial<ServiceItem>): Promise<ServiceItem> {
+  return http.patch<ServiceItem>(`/services/${encodeURIComponent(id)}`, data);
+}
+
 export async function deleteService(id: string): Promise<boolean> {
   try {
     const res = await http.del<{ deleted: boolean }>(`/services/${id}`);
