@@ -36,6 +36,11 @@ BACKEND_API_URL=https://<server-project>.vercel.app/api
 
 Set `CLIENT_ORIGIN` in the backend project to the deployed frontend URL. Keep
 the backend MongoDB and JWT secrets in the backend project only.
+`BACKEND_API_URL` is required in production, must be an absolute HTTP(S) URL
+ending in a single `/api`, and must not contain credentials, a query, or a
+fragment. The localhost fallback is for development only. The proxy logs the
+method, route category, and connection error code without request bodies,
+tokens, cookies, or query strings; it does not retry writes.
 
 ## Scripts
 

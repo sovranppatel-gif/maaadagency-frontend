@@ -1,7 +1,6 @@
-export const dynamic = "force-dynamic";
+import { resolveBackendApiUrl } from "@/lib/backend-api";
 
-const backendApiUrl = () =>
-  (process.env.BACKEND_API_URL ?? "http://localhost:5000/api").replace(/\/$/, "");
+export const dynamic = "force-dynamic";
 
 type RouteContext = {
   params: Promise<{ path?: string[] }>;
@@ -22,7 +21,7 @@ const HOP_BY_HOP_HEADERS = [
 
 async function proxy(request: Request, context: RouteContext) {
   const { path = [] } = await context.params;
-  const target = `${backendApiUrl()}/${path.map(encodeURIComponent).join("/")}${new URL(request.url).search}`;
+  const target = `${resolveBackendApiUrl()}/${path.map(encodeURIComponent).join("/")}${new URL(request.url).search}`;
   const headers = new Headers(request.headers);
 
   // The browser only ever talks to this proxy on our own domain, so a
@@ -45,7 +44,11 @@ async function proxy(request: Request, context: RouteContext) {
   try {
     body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
   } catch {
-    body = undefined;
+    console.error("[api-proxy] Unable to read request body", { method: request.method });
+    return Response.json(
+      { success: false, error: { message: "Unable to read request body." } },
+      { status: 400 }
+    );
   }
 
   let response: Response;
@@ -58,13 +61,21 @@ async function proxy(request: Request, context: RouteContext) {
       cache: "no-store",
     });
   } catch (err) {
-    const detail = err instanceof Error ? err.message : "Backend request failed";
+    const cause = err instanceof Error ? err.cause : undefined;
+    const code = cause && typeof cause === "object" && "code" in cause && typeof cause.code === "string" && /^[A-Z0-9_]{1,40}$/.test(cause.code)
+      ? cause.code
+      : "UNKNOWN";
+    console.error("[api-proxy] Backend request failed", {
+      method: request.method,
+      route: path[0] && /^[a-z0-9-]+$/i.test(path[0]) ? path[0] : "unknown",
+      code,
+    });
     return Response.json(
       {
         success: false,
         error: {
           message: "Unable to reach the backend API server. Check that it is running and retry.",
-          details: detail,
+          details: "fetch failed",
         },
       },
       { status: 502 }

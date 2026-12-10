@@ -1,9 +1,10 @@
 import type { NextConfig } from "next";
+import { resolveBackendApiUrl } from "./src/lib/backend-api";
 
 const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   async rewrites() {
-    const backendUrl = (process.env.BACKEND_API_URL ?? "http://localhost:5000/api").replace(/\/api\/?$/, "");
+    const backendUrl = resolveBackendApiUrl().replace(/\/api$/, "");
 
     return [
       {
