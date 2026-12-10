@@ -8,6 +8,7 @@ import { getBreadcrumbs } from "@/lib/admin-nav";
 import { getNotifications } from "@/lib/api/notifications";
 import { getWhatsAppStatus } from "@/lib/api/whatsapp";
 import { isMac, useEscape } from "@/lib/hooks";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import { cn } from "@/lib/utils";
 import { timeAgo } from "@/lib/format";
 import type { AppNotification } from "@/lib/types";
@@ -69,11 +70,12 @@ function NotificationsBell() {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
+  const liveKey = useLiveRefreshKey(["notifications", "leads", "works", "quotations", "deliveries", "feedback", "complaints", "payments"]);
   useEscape(open, () => setOpen(false));
 
   useEffect(() => {
     getNotifications().then(setNotifications).catch(() => setNotifications([]));
-  }, []);
+  }, [liveKey]);
 
   useEffect(() => {
     if (!open) return;

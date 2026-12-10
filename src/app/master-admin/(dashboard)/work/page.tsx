@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/master-admin/ui/EmptyState";
 import { useToast } from "@/components/master-admin/ui/ToastProvider";
 import { getWorksPage, getWorkStats, type WorkStats, assignWork, createWork, markCompleted, type WorkFilters } from "@/lib/api/works";
 import { useDirectory } from "@/lib/directory";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import type { Work, WorkStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -49,6 +50,7 @@ function WorkPageInner() {
   const [createOpen, setCreateOpen] = useState(false);
   const { push } = useToast();
   const { employeeById } = useDirectory();
+  const liveKey = useLiveRefreshKey(["works", "quotations", "deliveries", "payments", "employees"]);
 
   const filters: WorkFilters = useMemo(
     () => ({ page, limit: pageSize, search, status, workflowType, executionFilter: executionFilter || undefined, overdueOnly: overdueOnly || undefined, deadlineExtensionStatus: deadlineExtensionStatus || undefined, blockerStatus: blockerStatus || undefined }),
@@ -70,7 +72,7 @@ function WorkPageInner() {
     return () => {
       active = false;
     };
-  }, [filters, push]);
+  }, [filters, push, liveKey]);
 
 
   async function refreshAll() {

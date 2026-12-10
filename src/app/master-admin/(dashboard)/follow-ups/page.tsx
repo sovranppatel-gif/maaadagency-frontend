@@ -7,6 +7,7 @@ import Link from "next/link";
 import { CALL_RESPONSE_OPTIONS, getFollowUpReport, getFollowUpsPage, type FollowUpReport, type LeadFollowUp } from "@/lib/api/followUps";
 import { ExportLeadsModal } from "@/components/leads/ExportLeadsModal";
 import { useDirectory } from "@/lib/directory";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import { useToast } from "@/components/master-admin/ui/ToastProvider";
 
 function ReportMetric({ label, value, icon: Icon, tone = "neutral" }: {
@@ -39,13 +40,14 @@ function MasterAdminFollowUpsPageContent() {
   const [error, setError] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
   const [overdueItems, setOverdueItems] = useState<LeadFollowUp[]>([]);
+  const liveKey = useLiveRefreshKey(["follow-ups", "leads"]);
 
   useEffect(() => {
     if (!overdueFilter) return;
     getFollowUpsPage({ bucket: "overdue", page: 1, limit: 10 })
       .then((result) => setOverdueItems(result.followUps))
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load overdue follow-ups."));
-  }, [overdueFilter]);
+  }, [overdueFilter, liveKey]);
 
   useEffect(() => {
     let active = true;
@@ -64,7 +66,7 @@ function MasterAdminFollowUpsPageContent() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [liveKey]);
 
   if (loading) return <div className="flex items-center justify-center gap-2 py-24 text-sm text-neutral-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading follow-up report…</div>;
   if (error || !report) return <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error || "Report unavailable."}</p>;

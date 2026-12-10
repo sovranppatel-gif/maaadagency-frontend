@@ -10,6 +10,7 @@ import type { Client, Employee, ServiceItem } from "./types";
 import { getEmployees } from "./api/employees";
 import { getClients } from "./api/clients";
 import { getServices } from "./api/services";
+import { useLiveSync } from "./live-sync";
 
 interface DirectoryValue {
   employees: Employee[];
@@ -35,6 +36,10 @@ export function DirectoryProvider({ children }: { children: React.ReactNode }) {
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [version, setVersion] = useState(0);
+
+  useLiveSync(["directory", "employees", "clients", "services"], () => {
+    setVersion((v) => v + 1);
+  });
 
   useEffect(() => {
     let cancelled = false;

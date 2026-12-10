@@ -13,6 +13,7 @@ import {
   type FinanceReminder,
   type ClientFinanceListSummary,
 } from "@/lib/api/clientFinances";
+import { useLiveSync } from "@/lib/live-sync";
 import { formatDate } from "@/lib/format";
 
 const EMPTY: ClientFinanceListSummary = {
@@ -81,6 +82,10 @@ function ClientFinancesPageContent() {
     const timer = window.setTimeout(() => void load(), 150);
     return () => window.clearTimeout(timer);
   }, [load]);
+
+  useLiveSync(["client-finances", "payments", "bills", "receipts", "clients", "works"], () => {
+    void load();
+  });
 
   return (
     <div className="space-y-6">

@@ -7,12 +7,14 @@ import { Pagination } from "@/components/master-admin/ui/Pagination";
 import { ScheduleDeliveryModal } from "./ScheduleDeliveryModal";
 import { formatDateTime } from "@/lib/format";
 import { useDirectory } from "@/lib/directory";
+import { useLiveSync } from "@/lib/live-sync";
 const input="rounded-lg border border-border bg-surface px-3 py-2 text-sm";
 function EmployeeFilter({value,onChange}:{value:string;onChange:(value:string)=>void}) {const {employees}=useDirectory();return <select aria-label="Delivery employee filter" className={input} value={value} onChange={(event)=>onChange(event.target.value)}><option value="">All employees</option>{employees.map((employee)=><option key={employee.id} value={employee.id}>{employee.name}</option>)}</select>;}
 export function DeliveryList({admin=false,clientId,projectId,workId,compact=false}:{admin?:boolean;clientId?:string;projectId?:string;workId?:string;compact?:boolean}) {
   const searchParams=useSearchParams();
   const [records,setRecords]=useState<DeliveryRecord[]>([]);const [stats,setStats]=useState<DeliveryStats|null>(null);const [filters,setFilters]=useState<DeliveryFilters>(()=>({page:1,limit:compact?5:15,sort:"-createdAt",status:!compact?(searchParams.get("status")||undefined):undefined,overdue:!compact&&searchParams.get("overdue")==="true"?"true":undefined,verificationStatus:!compact?(searchParams.get("verificationStatus")||undefined):undefined}));const [total,setTotal]=useState(0);const [totalPages,setTotalPages]=useState(1);const [error,setError]=useState("");const [revision,setRevision]=useState(0);const [workReference,setWorkReference]=useState("");const [scheduleWork,setScheduleWork]=useState("");
   function change(next:Partial<DeliveryFilters>) {setFilters((previous)=>({...previous,...next,page:1}));}
+  useLiveSync(["deliveries","works","feedback"],()=>{setRevision((previous)=>previous+1);});
   useEffect(()=>{let active=true;getDeliveries({...filters,clientId,projectId,workId}).then((data)=>{if(active){setRecords(data.data);setTotal(data.meta.total);setTotalPages(data.meta.totalPages);setError("");}}).catch((reason)=>{if(active)setError(reason instanceof Error?reason.message:"Could not load deliveries");});if(!compact)getDeliveryStats().then((data)=>{if(active)setStats(data);}).catch(()=>{});return()=>{active=false;};},[filters,clientId,projectId,workId,compact,revision]);
   const base=admin?"/master-admin/deliveries":"/employee/deliveries";
   return <section className="space-y-4 rounded-xl border border-border bg-surface p-4"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-extrabold">{admin?"Delivery Management":"My Deliveries"}</h2><button className={input} onClick={()=>setRevision((previous)=>previous+1)}>Refresh</button></div>

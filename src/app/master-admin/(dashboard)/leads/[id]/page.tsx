@@ -35,6 +35,7 @@ import { getLead, assignLead, updateLead, updateLeadQuality, type LeadInput } fr
 import { createWork } from "@/lib/api/works";
 import { useDirectory } from "@/lib/directory";
 import { useAuth } from "@/lib/auth-context";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import { formatDate, formatDateTime } from "@/lib/format";
 import type { Lead, LeadQuality } from "@/lib/types";
 
@@ -53,6 +54,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const { employeeById, employees } = useDirectory();
   const { user } = useAuth();
   const canManageLeads = user?.role !== "EMPLOYEE";
+  const liveKey = useLiveRefreshKey(["leads", "follow-ups", "visits", "quotations", "purchase-orders", "works", "clients"]);
 
   useEffect(() => {
     let active = true;
@@ -70,7 +72,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, liveKey]);
 
   if (error) {
     return (

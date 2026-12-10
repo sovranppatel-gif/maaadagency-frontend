@@ -10,6 +10,7 @@ import { MobileDrawer } from "./MobileDrawer";
 import { MobileTabBar } from "./MobileTabBar";
 import { CommandPalette } from "./CommandPalette";
 import { ToastProvider } from "./ui/ToastProvider";
+import { LiveSyncConnector } from "@/lib/live-sync";
 
 const COLLAPSED_KEY = "oxide-sidebar-collapsed";
 
@@ -101,6 +102,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <ToastProvider>
+      <LiveSyncConnector portal="admin" />
       <div
         className="min-h-screen bg-bg font-ui text-sm text-fg"
         style={{ "--sidebar-w": collapsed ? "var(--sidebar-rail)" : "var(--sidebar-expanded)" } as React.CSSProperties}

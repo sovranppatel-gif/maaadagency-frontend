@@ -9,6 +9,7 @@ import { useToast } from "@/components/master-admin/ui/ToastProvider";
 import { getServices, toggleServiceStatus, createService, deleteService, updateService } from "@/lib/api/services";
 import { createExecutionTemplate, getExecutionTemplates, updateExecutionTemplate, type ExecutionWorkflowTemplate } from "@/lib/api/executionWorkflows";
 import { getIcon } from "@/lib/icon-map";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import type { ServiceItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +29,7 @@ export default function ServicesPage() {
   const [templateStages, setTemplateStages] = useState<ExecutionWorkflowTemplate["stages"]>([]);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const { push } = useToast();
+  const liveKey = useLiveRefreshKey(["services", "works"]);
 
   useEffect(() => {
     Promise.all([getServices(), getExecutionTemplates(false)])
@@ -38,7 +40,7 @@ export default function ServicesPage() {
       .catch((error) => {
         push({ kind: "error", title: "Could not load services and workflows", description: error instanceof Error ? error.message : "Please try again." });
       });
-  }, [push]);
+  }, [push, liveKey]);
 
   async function handleToggle(id: string) {
     const updated = await toggleServiceStatus(id);

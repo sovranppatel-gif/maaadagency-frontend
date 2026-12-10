@@ -28,6 +28,7 @@ import { getVisitStats, type VisitStats } from "@/lib/api/visits";
 import { getWorkStats, getWorksPage, type WorkStats } from "@/lib/api/works";
 import { formatDate } from "@/lib/format";
 import { useAuth } from "@/lib/auth-context";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import type { EmployeeProfile, Work } from "@/lib/types";
 
 interface DashboardData {
@@ -67,6 +68,7 @@ export default function EmployeeDashboardPage() {
   const [followUpSummary, setFollowUpSummary] = useState<FollowUpSummary | null>(null);
   const [followUpError, setFollowUpError] = useState("");
   const [visitStats, setVisitStats] = useState<VisitStats | null>(null);
+  const liveKey = useLiveRefreshKey(["leads", "follow-ups", "visits", "quotations", "works", "deliveries", "feedback", "complaints", "notifications", "employees"]);
 
   useEffect(() => {
     if (!user?.employeeId) return;
@@ -107,7 +109,7 @@ export default function EmployeeDashboardPage() {
     return () => {
       active = false;
     };
-  }, [user?.employeeId]);
+  }, [user?.employeeId, liveKey]);
 
   useEffect(() => {
     if (!user?.employeeId) return;
@@ -129,7 +131,7 @@ export default function EmployeeDashboardPage() {
     return () => {
       active = false;
     };
-  }, [user?.employeeId]);
+  }, [user?.employeeId, liveKey]);
 
   if (!user?.employeeId) {
     return (

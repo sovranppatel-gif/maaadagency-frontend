@@ -6,6 +6,7 @@ import { uploadWorkDeliverables } from "@/lib/api/files";
 import { http } from "@/lib/http";
 import { formatDateTime } from "@/lib/format";
 import { useDirectory } from "@/lib/directory";
+import { useLiveSync } from "@/lib/live-sync";
 const box="rounded-xl border border-border bg-surface p-4 space-y-3";
 const input="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm";
 const button="rounded-lg border border-border px-3 py-2 text-xs font-bold disabled:opacity-40";
@@ -18,6 +19,7 @@ export function DeliveryDetail({id,admin=false}:{id:string;admin?:boolean}) {
   const [delivery,setDelivery]=useState<DeliveryRecord|null>(null);const [work,setWork]=useState<DeliveryWorkContext|null>(null);const [error,setError]=useState("");const [notice,setNotice]=useState("");const [busy,setBusy]=useState(false);const [proofIds,setProofIds]=useState<string[]>([]);const [quantities,setQuantities]=useState<Record<string,number>>({});const [locations,setLocations]=useState<string[]>([]);
   const load=useCallback(async()=>{const data=await getDelivery(id);setDelivery(data.delivery);setWork(data.work);},[id]);
   useEffect(()=>{let active=true;getDelivery(id).then((data)=>{if(active){setDelivery(data.delivery);setWork(data.work);}}).catch((reason)=>{if(active)setError(reason instanceof Error?reason.message:"Delivery not available");});return()=>{active=false;};},[id]);
+  useLiveSync(["deliveries","works","feedback"],()=>{void load().catch(()=>{});});
   async function run(action:()=>Promise<unknown>) {setBusy(true);setError("");setNotice("");try{await action();await load();setNotice("Delivery update saved.");}catch(reason){setError(reason instanceof Error?reason.message:"Could not update delivery");}finally{setBusy(false);}}
   async function download(fileId:string) {const blob=await http.getBlob(`/files/${fileId}/download`);const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=`delivery-proof-${fileId}`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   if(!delivery||!work)return <p role={error?"alert":"status"} className="text-sm">{error || "Loading delivery…"}</p>;

@@ -25,6 +25,7 @@ import {
   type VisitStats,
 } from "@/lib/api/visits";
 import { getLeads } from "@/lib/api/leads";
+import { useLiveSync } from "@/lib/live-sync";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Lead, LeadVisit } from "@/lib/types";
@@ -52,6 +53,10 @@ export default function EmployeeVisitsPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [version, setVersion] = useState(0);
+
+  useLiveSync(["visits", "leads"], () => {
+    setVersion((v) => v + 1);
+  });
 
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [detailTarget, setDetailTarget] = useState<LeadVisit | null>(null);

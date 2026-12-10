@@ -28,6 +28,7 @@ import { LeadVisitsPanel } from "@/components/visits/LeadVisitsPanel";
 import type { Quotation } from "@/lib/api/quotations";
 import { getLead, updateLeadQuality, updateLeadStatus } from "@/lib/api/leads";
 import { useAuth } from "@/lib/auth-context";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import type { Lead, LeadQuality, LeadStatus, LeadVisit } from "@/lib/types";
@@ -262,6 +263,8 @@ export default function EmployeeLeadDetailPage({ params }: { params: Promise<{ i
     setQuotations(rows);
   }, []);
 
+  const liveKey = useLiveRefreshKey(["leads", "follow-ups", "visits", "quotations", "purchase-orders", "works"]);
+
   useEffect(() => {
     let active = true;
     getLead(id)
@@ -280,7 +283,7 @@ export default function EmployeeLeadDetailPage({ params }: { params: Promise<{ i
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, liveKey]);
 
   const lead = result?.id === id ? result.lead : undefined;
   const loadError = requestError?.id === id ? requestError : null;

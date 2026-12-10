@@ -9,6 +9,7 @@ import { RowMenu } from "@/components/master-admin/ui/RowMenu";
 import { useToast } from "@/components/master-admin/ui/ToastProvider";
 import { usePagination } from "@/lib/usePagination";
 import { getFiles } from "@/lib/api/files";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import { formatDate } from "@/lib/format";
 import type { FileCategory, FileRecord } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -36,6 +37,7 @@ export default function FilesPage() {
   const [category, setCategory] = useState<FileCategory | "All">("All");
   const [search, setSearch] = useState("");
   const { push } = useToast();
+  const liveKey = useLiveRefreshKey(["files", "works", "deliveries", "purchase-orders", "payments", "complaints"]);
 
   useEffect(() => {
     getFiles(category, search)
@@ -43,7 +45,7 @@ export default function FilesPage() {
       .catch((error) => {
         push({ kind: "error", title: "Could not load files", description: error instanceof Error ? error.message : "Please try again." });
       });
-  }, [category, search, push]);
+  }, [category, search, push, liveKey]);
 
   const { page, setPage, totalPages, pageItems, totalItems, pageSize } = usePagination(files, 10);
 

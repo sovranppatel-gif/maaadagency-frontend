@@ -8,6 +8,7 @@ import { PushNotificationCard } from "@/components/notifications/PushNotificatio
 import { getCommunicationStatus, listEmailJobs } from "@/lib/api/communications";
 import { listPayments, requestPaymentReminder } from "@/lib/api/payments";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { useLiveSync } from "@/lib/live-sync";
 import { cn } from "@/lib/utils";
 import type { CommunicationStatus, EmailJobRecord, PaymentRecordItem } from "@/lib/types";
 
@@ -44,6 +45,10 @@ export default function EmployeeCommunicationsPage() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadAll]);
+
+  useLiveSync(["communications", "payments", "quotations", "works", "leads"], () => {
+    void loadAll();
+  });
 
   async function handleReminderRequest(paymentId: string) {
     setBusyId(paymentId);

@@ -7,6 +7,7 @@ import { Card, CardHeader } from "@/components/master-admin/ui/Card";
 import { PriorityBadge } from "@/components/master-admin/ui/PriorityBadge";
 import { StatusBadge } from "@/components/master-admin/ui/StatusBadge";
 import { useAuth } from "@/lib/auth-context";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import { getWorksPage } from "@/lib/api/works";
 import { formatDate } from "@/lib/format";
 import type { Work } from "@/lib/types";
@@ -24,6 +25,7 @@ export function LinkedWorkOrdersPanel({
   const [works, setWorks] = useState<Work[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const liveKey = useLiveRefreshKey(["works", "quotations", "purchase-orders", "leads", "deliveries"]);
 
   useEffect(() => {
     let active = true;
@@ -47,7 +49,7 @@ export function LinkedWorkOrdersPanel({
       active = false;
       window.removeEventListener("crm-work-updated", loadWorks);
     };
-  }, [leadId]);
+  }, [leadId, liveKey]);
 
   return (
     <Card>

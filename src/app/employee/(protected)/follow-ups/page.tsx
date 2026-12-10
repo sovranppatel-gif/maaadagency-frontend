@@ -7,6 +7,7 @@ import { EmployeePagination } from "@/components/employee/EmployeePagination";
 import { Card } from "@/components/master-admin/ui/Card";
 import { EmptyState } from "@/components/master-admin/ui/EmptyState";
 import { CALL_RESPONSE_OPTIONS, callResponseLabel, getFollowUpsPage, type CallResponse, type FollowUpBucket, type LeadFollowUp } from "@/lib/api/followUps";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -59,6 +60,7 @@ export default function EmployeeFollowUpsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [currentTime, setCurrentTime] = useState<number | null>(null);
+  const liveKey = useLiveRefreshKey(["follow-ups", "leads"]);
 
   useEffect(() => {
     const updateTime = () => setCurrentTime(Date.now());
@@ -85,7 +87,7 @@ export default function EmployeeFollowUpsPage() {
     return () => {
       active = false;
     };
-  }, [page, bucket, callResponse]);
+  }, [page, bucket, callResponse, liveKey]);
 
   return (
     <div className="space-y-5">

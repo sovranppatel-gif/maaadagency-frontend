@@ -10,6 +10,7 @@ import { Avatar } from "@/components/master-admin/ui/Avatar";
 import { StatusBadge } from "@/components/master-admin/ui/StatusBadge";
 import { getProject } from "@/lib/api/projects";
 import { useDirectory } from "@/lib/directory";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import { formatDate, formatDateTime } from "@/lib/format";
 import type { Project } from "@/lib/types";
 
@@ -19,6 +20,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const [project, setProject] = useState<Project | null | undefined>(undefined);
   const [error, setError] = useState("");
   const { employeeById } = useDirectory();
+  const liveKey = useLiveRefreshKey(["projects", "works", "deliveries", "feedback", "clients"]);
 
   useEffect(() => {
     let active = true;
@@ -35,7 +37,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, liveKey]);
 
   if (error) {
     return (

@@ -29,6 +29,7 @@ import {
   type WorkFinalBillResponse,
 } from "@/lib/api/bills";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { useLiveSync } from "@/lib/live-sync";
 import { cn } from "@/lib/utils";
 import type { BillLineItem, BillTaxMode } from "@/lib/types";
 
@@ -119,6 +120,10 @@ export function WorkFinalBillSection({
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadBill]);
+
+  useLiveSync(["bills", "invoices", "payments", "works", "settings"], () => {
+    void loadBill();
+  }, { enabled: !editorOpen && !taxConfigOpen });
 
   const bill = data?.bill || null;
   const isAdmin = portal === "admin" || data?.accessLevel === "ADMIN";

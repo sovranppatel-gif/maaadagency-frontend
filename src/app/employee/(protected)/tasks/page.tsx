@@ -11,6 +11,7 @@ import { StatusBadge } from "@/components/master-admin/ui/StatusBadge";
 import { useAuth } from "@/lib/auth-context";
 import { ApiError } from "@/lib/http";
 import { getWorksPage } from "@/lib/api/works";
+import { useLiveSync } from "@/lib/live-sync";
 import { formatDate } from "@/lib/format";
 import type { Priority, Work, WorkStatus } from "@/lib/types";
 
@@ -49,6 +50,10 @@ export default function EmployeeTasksPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  useLiveSync(["works", "quotations", "deliveries", "complaints"], () => {
+    setRefreshKey((k) => k + 1);
+  });
 
   useEffect(() => {
     if (authLoading || !user?.employeeId) return;

@@ -13,6 +13,7 @@ import {
   type ReceiptStatus,
 } from "@/lib/api/receipts";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { useLiveSync } from "@/lib/live-sync";
 
 function formatINR(paise: number) {
   return `₹${(Number(paise || 0) / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
@@ -59,6 +60,10 @@ export default function ReceiptsPage() {
     const timer = window.setTimeout(() => void load(), 150);
     return () => window.clearTimeout(timer);
   }, [load]);
+
+  useLiveSync(["receipts", "payments", "bills"], () => {
+    void load();
+  });
 
   async function issueReceipt(payment: EligiblePaymentTransaction) {
     const key = `${payment.paymentRecordId}:${payment.transactionId}`;

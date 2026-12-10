@@ -22,6 +22,7 @@ import {
 } from "@/lib/api/employees";
 import { useAuth } from "@/lib/auth-context";
 import { useDirectory } from "@/lib/directory";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import { useToast } from "@/components/master-admin/ui/ToastProvider";
 import { formatDate } from "@/lib/format";
 import type { Employee, EmployeeProfile } from "@/lib/types";
@@ -42,6 +43,7 @@ export default function EmployeeDetailPage({ params }: { params: Promise<{ id: s
   const [oneTimeLink, setOneTimeLink] = useState<OneTimeEmployeeLink | null>(null);
   const canManage = user?.role === "MASTER_ADMIN" || user?.role === "ADMIN";
   const canManageAccess = user?.role === "MASTER_ADMIN";
+  const liveKey = useLiveRefreshKey(["employees", "works", "leads"]);
 
   useEffect(() => {
     let active = true;
@@ -57,7 +59,7 @@ export default function EmployeeDetailPage({ params }: { params: Promise<{ id: s
     return () => {
       active = false;
     };
-  }, [id, push]);
+  }, [id, push, liveKey]);
 
   useEffect(() => {
     if (!canManageAccess || !employee?.id) return;
@@ -77,7 +79,7 @@ export default function EmployeeDetailPage({ params }: { params: Promise<{ id: s
     return () => {
       active = false;
     };
-  }, [canManageAccess, employee?.id, accessVersion, push]);
+  }, [canManageAccess, employee?.id, accessVersion, push, liveKey]);
 
   if (employee === null) notFound();
   if (employee === undefined) return <div className="py-20 text-center text-sm text-neutral-400">Loading employee profile…</div>;

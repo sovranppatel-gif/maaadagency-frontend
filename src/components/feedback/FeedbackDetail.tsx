@@ -3,6 +3,7 @@ import { useCallback,useEffect,useState } from "react";
 import Link from "next/link";
 import { Modal } from "@/components/master-admin/ui/Modal";
 import { formatDateTime } from "@/lib/format";
+import { useLiveSync } from "@/lib/live-sync";
 import { getFeedbackDetail,feedbackAction,feedbackResponses,feedbackLabel,type FeedbackRecord,type ComplaintRecord,type FeedbackResponse } from "@/lib/api/feedback";
 import { FeedbackForm,EmployeeOptions,feedbackBox,feedbackButton,feedbackInput,formDate,formText,localCallTime } from "./FeedbackUI";
 import { ReportComplaintModal } from "./FeedbackModals";
@@ -15,6 +16,7 @@ export function FeedbackDetail({id,admin=false}:{id:string;admin?:boolean}) {
   const [record,setRecord]=useState<FeedbackRecord|null>(null);const [complaints,setComplaints]=useState<ComplaintRecord[]>([]);const [error,setError]=useState("");const [notice,setNotice]=useState("");const [busy,setBusy]=useState(false);const [outcome,setOutcome]=useState<"CONTACTED"|"UNREACHABLE">("CONTACTED");const [response,setResponse]=useState<FeedbackResponse>("NO_FEEDBACK");const [complaintOpen,setComplaintOpen]=useState(false);const [leadOpen,setLeadOpen]=useState(false);
   const load=useCallback(async()=>{const result=await getFeedbackDetail(id);setRecord(result.feedback);setComplaints(result.complaints);},[id]);
   useEffect(()=>{let active=true;getFeedbackDetail(id).then((result)=>{if(active){setRecord(result.feedback);setComplaints(result.complaints);}}).catch((reason)=>{if(active)setError(reason instanceof Error?reason.message:"Could not load feedback");});return()=>{active=false;};},[id]);
+  useLiveSync(["feedback","complaints","leads","deliveries"],()=>{void load().catch(()=>{});});
   async function run(action:()=>Promise<unknown>) {setBusy(true);setError("");setNotice("");try{await action();await load();setNotice("Feedback update saved.");}catch(reason){setError(reason instanceof Error?reason.message:"Could not update feedback");}finally{setBusy(false);}}
   if(!record)return <p role={error?"alert":"status"} className="text-sm">{error || "Loading feedback..."}</p>;
   const base=admin?"/master-admin/feedback":"/employee/feedback";const closed=record.status==="CLOSED";const callEligible=record.deliveryEligible!==false;

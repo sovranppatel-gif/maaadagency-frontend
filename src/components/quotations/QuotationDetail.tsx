@@ -43,6 +43,7 @@ import {
   type Quotation,
 } from "@/lib/api/quotations";
 import { sendQuotationViaEmail } from "@/lib/api/communications";
+import { useLiveSync } from "@/lib/live-sync";
 import { formatDate, formatDateTime } from "@/lib/format";
 
 function isEditable(quote: Quotation) {
@@ -159,6 +160,14 @@ export function QuotationDetail({
   useEffect(() => () => {
     if (pdfUrl) URL.revokeObjectURL(pdfUrl);
   }, [pdfUrl]);
+
+  useLiveSync(["quotations", "purchase-orders", "works", "payments"], () => {
+    getQuotation(quotation.id)
+      .then((fresh) => {
+        if (fresh) setQuotation(fresh);
+      })
+      .catch(() => {});
+  });
 
   async function runAction(action: string, operation: (key: string) => Promise<Quotation>, message: string) {
     setWorking(true);

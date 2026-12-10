@@ -17,6 +17,7 @@ import { ExportLeadsModal } from "@/components/leads/ExportLeadsModal";
 import { getLeadsPage, getLeadStats, createLead, assignLead, deleteLead, type LeadFilters, type LeadInput, type LeadStats } from "@/lib/api/leads";
 import { useDirectory } from "@/lib/directory";
 import { useAuth } from "@/lib/auth-context";
+import { useLiveSync } from "@/lib/live-sync";
 import type { CreationSource, Lead, LeadQuality, LeadStatus, Priority } from "@/lib/types";
 import { LEAD_QUALITIES, QualityBadge } from "@/components/master-admin/ui/QualityBadge";
 
@@ -64,6 +65,10 @@ function LeadsPageInner() {
   const { employees, services: serviceList, employeeById } = useDirectory();
   const { user } = useAuth();
   const canManageLeads = user?.role !== "EMPLOYEE";
+
+  useLiveSync(["leads", "follow-ups", "quotations", "works", "clients"], () => {
+    setVersion((v) => v + 1);
+  });
 
   const filters: LeadFilters = useMemo(
     () => ({ search, status, priority, quality, service, employeeId, creationSource, createdByEmployeeId }),

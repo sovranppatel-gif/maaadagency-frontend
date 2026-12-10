@@ -29,6 +29,7 @@ import { getUnreadCount } from "@/lib/api/notifications";
 import { ThemeToggle } from "@/components/master-admin/ThemeToggle";
 import { ToastProvider } from "@/components/master-admin/ui/ToastProvider";
 import { useEscape } from "@/lib/hooks";
+import { LiveSyncConnector, useLiveSync } from "@/lib/live-sync";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -127,6 +128,15 @@ export function EmployeePortalShell({ children }: { children: React.ReactNode })
     };
   }, []);
 
+  useLiveSync(["notifications", "leads", "works", "quotations", "deliveries", "feedback", "complaints", "payments"], () => {
+    getUnreadCount()
+      .then((count) => {
+        setUnreadCount(count);
+        setNotificationError("");
+      })
+      .catch(() => {});
+  });
+
   useEffect(() => {
     if (!profileOpen) return;
     function onDown(e: MouseEvent) {
@@ -153,6 +163,7 @@ export function EmployeePortalShell({ children }: { children: React.ReactNode })
 
   return (
     <ToastProvider>
+      <LiveSyncConnector portal="employee" />
       <div className="min-h-screen bg-bg font-ui text-sm text-fg">
         <a
           href="#employee-main"

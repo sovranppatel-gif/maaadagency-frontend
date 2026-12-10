@@ -34,6 +34,7 @@ import {
   updateEmailTemplate,
 } from "@/lib/api/communications";
 import { formatDateTime } from "@/lib/format";
+import { useLiveSync } from "@/lib/live-sync";
 import { cn } from "@/lib/utils";
 import type {
   CommunicationSettingsData,
@@ -119,6 +120,10 @@ export default function MasterAdminCommunicationsPage() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadAll]);
+
+  useLiveSync(["communications", "settings", "payments", "quotations", "works"], () => {
+    void loadAll();
+  });
 
   async function handleRunScheduled() {
     setBusyId("cron");

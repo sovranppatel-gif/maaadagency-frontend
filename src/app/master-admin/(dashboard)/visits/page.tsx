@@ -43,6 +43,7 @@ import {
 } from "@/lib/api/visits";
 import { getLeads } from "@/lib/api/leads";
 import { useDirectory } from "@/lib/directory";
+import { useLiveSync } from "@/lib/live-sync";
 import { formatDateTime } from "@/lib/format";
 import type { Lead, LeadVisit, VisitStatus, VisitType } from "@/lib/types";
 
@@ -70,6 +71,10 @@ export default function MasterAdminVisitsPage() {
   const [meta, setMeta] = useState({ total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [version, setVersion] = useState(0);
+
+  useLiveSync(["visits", "leads"], () => {
+    setVersion((v) => v + 1);
+  });
 
   const [search, setSearch] = useState("");
   const [bucket, setBucket] = useState<VisitBucket>("All");

@@ -10,6 +10,7 @@ import {
   setAccessToken,
   type AuthPortal,
 } from "./auth-storage";
+import { emitLiveSync, inferTopicsFromPath, shouldSkipMutationBroadcast } from "./live-sync-bus";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api";
 
@@ -110,6 +111,11 @@ async function request<T>(path: string, options: RequestOptions = {}, isRetry = 
     const method = rest.method ?? "GET";
     const message = json?.error?.message ?? `Request failed (${res.status}) on ${method} ${path}`;
     throw new ApiError(res.status, message, json?.error?.details);
+  }
+
+  const method = (rest.method ?? "GET").toUpperCase();
+  if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS" && !shouldSkipMutationBroadcast(path)) {
+    emitLiveSync(inferTopicsFromPath(path));
   }
 
   if (withMeta) {

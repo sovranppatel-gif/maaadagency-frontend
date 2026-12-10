@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { ArrowRight, FileText, IndianRupee, Search } from "lucide-react";
 import { Card, CardHeader } from "@/components/master-admin/ui/Card";
 import { listFinalBills, type InvoiceListItem, type InvoiceSummary } from "@/lib/api/bills";
+import { useLiveSync } from "@/lib/live-sync";
 import { formatDate } from "@/lib/format";
 
 const EMPTY_SUMMARY: InvoiceSummary = {
@@ -76,6 +77,10 @@ function InvoicesPageContent() {
     const timer = window.setTimeout(() => void load(), 180);
     return () => window.clearTimeout(timer);
   }, [load]);
+
+  useLiveSync(["bills", "invoices", "payments", "works"], () => {
+    void load();
+  });
 
   function resetFilters() {
     setSearch("");

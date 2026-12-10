@@ -13,6 +13,7 @@ import { ExportLeadsModal } from "@/components/leads/ExportLeadsModal";
 import { useAuth } from "@/lib/auth-context";
 import { ApiError } from "@/lib/http";
 import { getLeadsPage } from "@/lib/api/leads";
+import { useLiveSync } from "@/lib/live-sync";
 import { formatDate } from "@/lib/format";
 import type { Lead, LeadQuality, LeadStatus, Priority } from "@/lib/types";
 
@@ -35,6 +36,10 @@ export default function EmployeeLeadsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
+
+  useLiveSync(["leads", "follow-ups", "quotations", "works"], () => {
+    setRefreshKey((k) => k + 1);
+  });
 
   useEffect(() => {
     if (authLoading || !user?.employeeId) return;

@@ -12,6 +12,7 @@ import { StatusBadge } from "@/components/master-admin/ui/StatusBadge";
 import { LeadTable } from "@/components/master-admin/LeadTable";
 import { WorkTable } from "@/components/master-admin/WorkTable";
 import { getClientDetail, type ClientDetail } from "@/lib/api/clients";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import { formatDate } from "@/lib/format";
 
 export default function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -19,6 +20,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const router = useRouter();
   const [client, setClient] = useState<ClientDetail | null | undefined>(undefined);
   const [error, setError] = useState("");
+  const liveKey = useLiveRefreshKey(["clients", "leads", "works", "projects", "deliveries", "feedback", "payments"]);
 
   useEffect(() => {
     let active = true;
@@ -35,7 +37,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, liveKey]);
 
   if (error) {
     return (

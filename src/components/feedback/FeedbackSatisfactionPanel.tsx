@@ -2,10 +2,12 @@
 import { useEffect,useState } from "react";
 import { BarChart } from "@/components/master-admin/charts/BarChart";
 import { getFeedbackStats,feedbackLabel,type FeedbackStats } from "@/lib/api/feedback";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import { feedbackBox,feedbackButton } from "./FeedbackUI";
 export function FeedbackSatisfactionPanel() {
   const [stats,setStats]=useState<FeedbackStats|null>(null);const [error,setError]=useState("");
-  useEffect(()=>{let active=true;getFeedbackStats().then((data)=>{if(active)setStats(data);}).catch((reason)=>{if(active)setError(reason instanceof Error?reason.message:"Could not load satisfaction analytics");});return()=>{active=false;};},[]);
+  const liveKey=useLiveRefreshKey(["feedback","complaints","deliveries"]);
+  useEffect(()=>{let active=true;getFeedbackStats().then((data)=>{if(active)setStats(data);}).catch((reason)=>{if(active)setError(reason instanceof Error?reason.message:"Could not load satisfaction analytics");});return()=>{active=false;};},[liveKey]);
   function download() {if(!stats)return;const rows=[['Metric','Value'],['Total feedback tasks',stats.totalFeedbackTasks],['Completed contacted calls',stats.completedCalls],['Response rate percent',stats.responseRate],['Average actual rating',stats.averageRating ?? 'Unavailable'],['Open complaints',stats.openComplaints],['Resolved complaints',stats.resolvedComplaints],['Overdue complaints',stats.overdueComplaints],['Average resolution hours',stats.averageResolutionHours ?? 'Unavailable'],['Leads generated',stats.newLeadsGenerated],...stats.ratingDistribution.map((entry)=>[`Rating ${entry.rating}`,entry.count]),...stats.complaintCategories.map((entry)=>[feedbackLabel(entry.category),entry.count]),...Object.entries(stats.denominators || {}).map(([name,value])=>[name,value])];const csv=rows.map((row)=>row.map((value)=>`"${String(value).replaceAll('"','""')}"`).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="post-delivery-feedback-analytics.csv";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   if(error)return <p role="alert" className="text-sm text-danger">{error}</p>;
   if(!stats)return <p className="text-sm text-muted">Loading satisfaction analytics...</p>;

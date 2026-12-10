@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Modal } from "@/components/master-admin/ui/Modal";
 import { formatDateTime } from "@/lib/format";
 import { useAuth } from "@/lib/auth-context";
+import { useLiveSync } from "@/lib/live-sync";
 import { http } from "@/lib/http";
 import { uploadWorkDeliverables } from "@/lib/api/files";
 import { getComplaintDetail,complaintAction,feedbackLabel,type ComplaintRecord,type ComplaintStatus,type FeedbackRecord } from "@/lib/api/feedback";
@@ -19,6 +20,7 @@ export function ComplaintDetail({id,admin=false}:{id:string;admin?:boolean}) {
   const [record,setRecord]=useState<ComplaintRecord|null>(null);const [feedback,setFeedback]=useState<Partial<FeedbackRecord>|null>(null);const [error,setError]=useState("");const [notice,setNotice]=useState("");const [busy,setBusy]=useState(false);const [fileIds,setFileIds]=useState<string[]>([]);const [uploadedIds,setUploadedIds]=useState<string[]>([]);const [correctiveOpen,setCorrectiveOpen]=useState(false);
   const load=useCallback(async()=>{const result=await getComplaintDetail(id);setRecord(result.complaint);setFeedback(result.feedback);},[id]);
   useEffect(()=>{let active=true;getComplaintDetail(id).then((result)=>{if(active){setRecord(result.complaint);setFeedback(result.feedback);}}).catch((reason)=>{if(active)setError(reason instanceof Error?reason.message:"Complaint not available");});return()=>{active=false;};},[id]);
+  useLiveSync(["complaints","feedback","works"],()=>{void load().catch(()=>{});});
   async function run(action:()=>Promise<unknown>) {setBusy(true);setError("");setNotice("");try{await action();await load();setNotice("Complaint update saved.");}catch(reason){setError(reason instanceof Error?reason.message:"Could not update complaint");}finally{setBusy(false);}}
   async function download(fileId:string){const blob=await http.getBlob(`/files/${fileId}/download`);const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=`complaint-evidence-${fileId}`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   if(!record)return <p role={error?"alert":"status"} className="text-sm">{error || "Loading complaint..."}</p>;

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MessageCircle, Settings2, Wifi } from "lucide-react";
 import { Card } from "./ui/Card";
 import { getNotifications } from "@/lib/api/notifications";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import { formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { AppNotification } from "@/lib/types";
@@ -23,10 +24,11 @@ export function WhatsAppOverviewCard({
   unread: number;
 }) {
   const [activity, setActivity] = useState<AppNotification[]>([]);
+  const liveKey = useLiveRefreshKey(["whatsapp", "notifications", "leads"]);
 
   useEffect(() => {
     getNotifications("WhatsApp").then(setActivity).catch(() => setActivity([]));
-  }, []);
+  }, [liveKey]);
 
   return (
     <Card className="flex h-full flex-col">

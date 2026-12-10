@@ -23,6 +23,7 @@ import {
   type Quotation,
 } from "@/lib/api/quotations";
 import { advanceStateLabel, poStatusLabel, poStatusTone } from "@/lib/api/purchaseOrders";
+import { useLiveSync } from "@/lib/live-sync";
 import { formatDateTime } from "@/lib/format";
 import type { Lead } from "@/lib/types";
 
@@ -109,6 +110,10 @@ export function LeadQuotationPanel({
       active = false;
     };
   }, [leadId, refreshSignal]);
+
+  useLiveSync(["quotations", "purchase-orders", "works", "leads"], () => {
+    void refreshQuotations();
+  });
 
   const handleQuotationUpdated = useCallback(
     (updated: Quotation, noticeMessage?: string) => {

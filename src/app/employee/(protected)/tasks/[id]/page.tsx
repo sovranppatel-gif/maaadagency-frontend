@@ -11,6 +11,7 @@ import { formatDate, formatDateTime } from "@/lib/format";
 import { DeliveryList } from "@/components/deliveries/DeliveryList";
 import { ExecutionWorkflowPanel } from "@/components/work/ExecutionWorkflowPanel";
 import { useAuth } from "@/lib/auth-context";
+import { useLiveSync } from "@/lib/live-sync";
 import type { Work } from "@/lib/types";
 
 const lifecycle = ["ASSIGNED", "IN_PROGRESS", "SUBMITTED", "APPROVED", "COMPLETED"];
@@ -45,13 +46,19 @@ export default function EmployeeTaskDetailPage({ params }: { params: Promise<{ i
     try {
       setError("");
       const loaded = await getWork(id) ?? null;
-      setWork(loaded);
-      if (loaded) setProgress(loaded.progress);
+      setWork((prev) => {
+        if (prev === undefined && loaded) setProgress(loaded.progress);
+        return loaded;
+      });
     }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load this work order."); }
   }, [id]);
 
   useEffect(() => { const timer = window.setTimeout(() => void load(), 0); return () => window.clearTimeout(timer); }, [load]);
+
+  useLiveSync(["works", "deliveries", "feedback", "complaints"], () => {
+    void load();
+  }, { enabled: busy === "" && !submissionOpen && !blockerOpen && !extensionOpen });
 
   async function runAction(name: string, action: () => Promise<void>) {
     setBusy(name); setError(""); setNotice("");

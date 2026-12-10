@@ -7,6 +7,7 @@ import { FilePlus2, Search, ShieldCheck, TriangleAlert } from "lucide-react";
 import { EmployeePagination } from "@/components/employee/EmployeePagination";
 import { EmptyState } from "@/components/master-admin/ui/EmptyState";
 import { Pagination } from "@/components/master-admin/ui/Pagination";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import {
   formatPaise,
   formatQuotationDate,
@@ -86,6 +87,7 @@ export function QuotationList({ audience }: { audience: "admin" | "employee" }) 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const pageSize = 20;
+  const liveKey = useLiveRefreshKey(["quotations", "purchase-orders", "works", "leads"]);
   useEffect(() => {
     let active = true;
     Promise.all([
@@ -118,7 +120,7 @@ export function QuotationList({ audience }: { audience: "admin" | "employee" }) 
     return () => {
       active = false;
     };
-  }, [page, search, status, poStatus, expiringOnly, awaitingWorkAssignment]);
+  }, [page, search, status, poStatus, expiringOnly, awaitingWorkAssignment, liveKey]);
 
   function changeFilter(update: () => void) {
     setPage(1);

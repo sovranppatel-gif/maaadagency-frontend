@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/master-admin/ui/EmptyState";
 import { PushNotificationCard } from "@/components/notifications/PushNotificationCard";
 import { useToast } from "@/components/master-admin/ui/ToastProvider";
 import { getNotifications, markAllRead, markRead } from "@/lib/api/notifications";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import { formatDateTime } from "@/lib/format";
 import type { AppNotification, NotificationCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,7 @@ export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [tab, setTab] = useState<(typeof tabs)[number]["value"]>("All");
   const { push } = useToast();
+  const liveKey = useLiveRefreshKey(["notifications", "leads", "works", "quotations", "deliveries", "feedback", "complaints", "payments"]);
 
   function fetchForTab() {
     return tab === "Unread" ? getNotifications("All", true) : getNotifications(tab as NotificationCategory | "All");
@@ -42,7 +44,7 @@ export default function NotificationsPage() {
         push({ kind: "error", title: "Could not load notifications", description: error instanceof Error ? error.message : "Please try again." });
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab]);
+  }, [tab, liveKey]);
 
   async function handleMarkAll() {
     await markAllRead();

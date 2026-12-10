@@ -10,6 +10,7 @@ import { DonutChart } from "@/components/master-admin/charts/DonutChart";
 import { LineChart } from "@/components/master-admin/charts/LineChart";
 import { getAnalytics, getWhatsAppWeeklyAnalytics, type AnalyticsData, type WeeklyWhatsAppDatum } from "@/lib/api/analytics";
 import { getDashboardSummary } from "@/lib/api/analytics";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import { Inbox, TrendingUp, Users, Building2 } from "lucide-react";
 
 const sourceColors: Record<string, string> = {
@@ -37,6 +38,7 @@ export default function AnalyticsPage() {
   const [to, setTo] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const liveKey = useLiveRefreshKey(["analytics", "leads", "works", "quotations", "payments", "feedback", "whatsapp", "clients"]);
 
   useEffect(() => {
     let active = true;
@@ -59,7 +61,7 @@ export default function AnalyticsPage() {
         if (active) setLoading(false);
       });
     return () => { active = false; };
-  }, [from, to]);
+  }, [from, to, liveKey]);
 
   const leadsByService = data?.leadsByService ?? [];
   const leadsBySource = (data?.leadsBySource ?? []).map((d) => ({ ...d, color: sourceColors[d.label] || "#999" }));

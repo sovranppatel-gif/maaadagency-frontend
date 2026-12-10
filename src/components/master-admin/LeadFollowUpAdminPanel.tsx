@@ -15,6 +15,7 @@ import {
   type LeadFollowUp,
 } from "@/lib/api/followUps";
 import { formatDateTime } from "@/lib/format";
+import { useLiveSync } from "@/lib/live-sync";
 
 export function LeadFollowUpAdminPanel({ leadId }: { leadId: string }) {
   const [followUps, setFollowUps] = useState<LeadFollowUp[]>([]);
@@ -28,6 +29,10 @@ export function LeadFollowUpAdminPanel({ leadId }: { leadId: string }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+
+  useLiveSync(["follow-ups", "leads", "quotations"], () => {
+    setRefreshKey((value) => value + 1);
+  });
 
   useEffect(() => {
     let active = true;

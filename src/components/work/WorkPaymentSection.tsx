@@ -25,6 +25,7 @@ import {
   verifyPaymentTransaction,
 } from "@/lib/api/payments";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { useLiveSync } from "@/lib/live-sync";
 import { cn } from "@/lib/utils";
 import type {
   PaymentMethod,
@@ -117,6 +118,10 @@ export function WorkPaymentSection({
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadLedger, portal]);
+
+  useLiveSync(["payments", "bills", "receipts", "works"], () => {
+    void loadLedger();
+  }, { enabled: portal === "admin" });
 
   const isAdmin = portal === "admin" || ledger?.accessLevel === "ADMIN";
   const canReportPayments = isAdmin || ledger?.accessLevel === "SALES_READONLY";

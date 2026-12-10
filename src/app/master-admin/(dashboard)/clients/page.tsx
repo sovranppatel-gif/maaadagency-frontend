@@ -8,15 +8,17 @@ import { Card } from "@/components/master-admin/ui/Card";
 import { Pagination } from "@/components/master-admin/ui/Pagination";
 import { usePagination } from "@/lib/usePagination";
 import { getClients } from "@/lib/api/clients";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import type { Client } from "@/lib/types";
 
 export default function ClientsPage() {
   const [clients, setClients] = useState<Client[]>([]);
   const [search, setSearch] = useState("");
+  const liveKey = useLiveRefreshKey(["clients", "projects", "works", "leads", "payments"]);
 
   useEffect(() => {
     getClients().then(setClients).catch(() => setClients([]));
-  }, []);
+  }, [liveKey]);
 
   const filtered = clients.filter(
     (c) => c.name.toLowerCase().includes(search.toLowerCase()) || (c.company || "").toLowerCase().includes(search.toLowerCase())

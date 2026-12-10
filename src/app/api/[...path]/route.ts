@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 const backendApiUrl = () =>
   (process.env.BACKEND_API_URL ?? "http://localhost:5000/api").replace(/\/$/, "");
 
@@ -53,6 +55,7 @@ async function proxy(request: Request, context: RouteContext) {
       headers,
       body,
       redirect: "manual",
+      cache: "no-store",
     });
   } catch (err) {
     const detail = err instanceof Error ? err.message : "Backend request failed";

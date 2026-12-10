@@ -20,6 +20,7 @@ import {
 import { FeedbackRelatedSection } from "@/components/feedback/FeedbackIntegration";
 import { WorkDeliverySection } from "@/components/deliveries/WorkDeliverySection";
 import { ExecutionWorkflowPanel } from "@/components/work/ExecutionWorkflowPanel";
+import { useLiveSync } from "@/lib/live-sync";
 import { poStatusLabel, poStatusTone } from "@/lib/api/purchaseOrders";
 import type { Work } from "@/lib/types";
 
@@ -38,6 +39,9 @@ export default function WorkDetailPage({ params }: { params: Promise<{ id: strin
     catch (reason) { setError(reason instanceof Error ? reason.message : "Failed to load work."); }
   }, [id]);
   useEffect(() => { const timer = window.setTimeout(() => void load(), 0); return () => window.clearTimeout(timer); }, [load]);
+  useLiveSync(["works", "deliveries", "payments", "bills", "feedback", "complaints", "purchase-orders"], () => {
+    void load();
+  });
 
   async function handleAssign(employeeId: string) {
     try { await assignWork(id, employeeId); await load(); push({ kind:"success", title:"Work assigned" }); setAssignOpen(false); }

@@ -12,6 +12,7 @@ import { AssignmentModal } from "@/components/master-admin/AssignmentModal";
 import { useToast } from "@/components/master-admin/ui/ToastProvider";
 import { getConversations, getMessages, sendMessage, markConversationRead } from "@/lib/api/whatsapp";
 import { assignLead } from "@/lib/api/leads";
+import { useLiveSync } from "@/lib/live-sync";
 import type { ConversationFilter, WhatsAppConversation, WhatsAppMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -59,6 +60,11 @@ export default function WhatsAppInboxPage() {
     loadMessagesData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId]);
+
+  useLiveSync(["whatsapp", "leads"], () => {
+    void loadConversationsData();
+    if (activeId) void loadMessagesData();
+  });
 
   async function loadMessagesData() {
     setLoadingMessages(true);

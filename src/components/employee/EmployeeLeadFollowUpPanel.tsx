@@ -33,6 +33,7 @@ import {
   type LeadFollowUp,
 } from "@/lib/api/followUps";
 import { formatDateTime } from "@/lib/format";
+import { useLiveSync } from "@/lib/live-sync";
 import { cn } from "@/lib/utils";
 
 const communicationTypes: FollowUpCommunicationType[] = ["Call", "WhatsApp", "Meeting", "Email"];
@@ -177,6 +178,10 @@ export function EmployeeLeadFollowUpPanel({
     window.addEventListener("crm-lead-followups-updated", onUpdated);
     return () => window.removeEventListener("crm-lead-followups-updated", onUpdated);
   }, []);
+
+  useLiveSync(["follow-ups", "leads", "quotations"], () => {
+    setRefreshKey((n) => n + 1);
+  });
 
   useEffect(() => {
     let active = true;

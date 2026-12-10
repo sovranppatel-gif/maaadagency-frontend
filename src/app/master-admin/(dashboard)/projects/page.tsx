@@ -6,6 +6,7 @@ import { ProjectCard } from "@/components/master-admin/ProjectCard";
 import { Card } from "@/components/master-admin/ui/Card";
 import { EmptyState } from "@/components/master-admin/ui/EmptyState";
 import { getProjects } from "@/lib/api/projects";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import type { Project, ProjectStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -15,10 +16,11 @@ export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<ProjectStatus | "All">("All");
+  const liveKey = useLiveRefreshKey(["projects", "works", "clients", "employees"]);
 
   useEffect(() => {
     getProjects().then(setProjects).catch(() => setProjects([]));
-  }, []);
+  }, [liveKey]);
 
   const filtered = projects.filter((p) => {
     const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase()) || p.clientName.toLowerCase().includes(search.toLowerCase());

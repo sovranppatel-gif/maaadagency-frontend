@@ -46,6 +46,7 @@ import {
   type Quotation,
 } from "@/lib/api/quotations";
 import { formatDateTime } from "@/lib/format";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 
 const inputClass =
   "mt-1 w-full rounded-control border border-border bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-accent";
@@ -109,6 +110,9 @@ export function CommercialConfirmationSection({
 
   const actionKeyRef = useRef<string | null>(null);
   const onUpdatedRef = useRef(onUpdated);
+  const liveKey = useLiveRefreshKey(["purchase-orders", "payments", "quotations", "settings"], {
+    enabled: panel === "none",
+  });
   useEffect(() => {
     onUpdatedRef.current = onUpdated;
   }, [onUpdated]);
@@ -145,7 +149,7 @@ export function CommercialConfirmationSection({
     return () => {
       active = false;
     };
-  }, [acceptedVersion, acceptedVersionNum, isAdmin, quotation.id]);
+  }, [acceptedVersion, acceptedVersionNum, isAdmin, quotation.id, liveKey]);
 
   if (!acceptedVersion) return null;
 

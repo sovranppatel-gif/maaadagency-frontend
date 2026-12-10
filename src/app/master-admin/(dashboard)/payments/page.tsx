@@ -33,6 +33,7 @@ import {
   verifyPaymentTransaction,
 } from "@/lib/api/payments";
 import { getWorkFinalBill } from "@/lib/api/bills";
+import { useLiveSync } from "@/lib/live-sync";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type {
@@ -206,6 +207,11 @@ function MasterAdminPaymentsPageContent() {
     }, 180);
     return () => window.clearTimeout(timer);
   }, [loadDashboard, loadPendingQueue]);
+
+  useLiveSync(["payments", "bills", "receipts", "works", "quotations", "purchase-orders", "client-finances"], () => {
+    void loadDashboard();
+    void loadPendingQueue(pendingQueuePage);
+  });
 
   const loadDetails = useCallback(async (work: PaymentDashboardAccount) => {
     setSelected(work);

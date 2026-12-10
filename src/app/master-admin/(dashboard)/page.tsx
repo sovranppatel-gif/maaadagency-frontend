@@ -36,8 +36,9 @@ import { DonutChart } from "@/components/master-admin/charts/DonutChart";
 import { Card, CardHeader } from "@/components/master-admin/ui/Card";
 import { LEAD_QUALITIES, QualityBadge } from "@/components/master-admin/ui/QualityBadge";
 import { useAuth } from "@/lib/auth-context";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import { getWorkStats } from "@/lib/api/works";
-import { getLeads, getLeadStats, type LeadStats } from "@/lib/api/leads";
+import { getLeadsPage, getLeadStats, type LeadStats } from "@/lib/api/leads";
 import { getDashboardSummary, type DashboardSummary } from "@/lib/api/analytics";
 import { getWhatsAppStatus } from "@/lib/api/whatsapp";
 import { getFollowUpReport, type FollowUpReport } from "@/lib/api/followUps";
@@ -108,11 +109,16 @@ export default function DashboardPage() {
   const [connected, setConnected] = useState(false);
   const [followUpReport, setFollowUpReport] = useState<FollowUpReport | null>(null);
   const [followUpError, setFollowUpError] = useState("");
+  const liveKey = useLiveRefreshKey([
+    "leads", "follow-ups", "visits", "quotations", "purchase-orders",
+    "works", "deliveries", "feedback", "complaints", "payments",
+    "bills", "receipts", "employees", "clients", "analytics", "whatsapp",
+  ]);
 
   useEffect(() => {
-    getLeads()
-      .then((data) => {
-        setLeads(data);
+    getLeadsPage({ page: 1, limit: 6 })
+      .then((res) => {
+        setLeads(res.leads);
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -127,7 +133,7 @@ export default function DashboardPage() {
       .catch((reason: unknown) =>
         setFollowUpError(reason instanceof Error ? reason.message : "Could not load follow-up overview.")
       );
-  }, []);
+  }, [liveKey]);
 
   useEffect(() => {
     let active = true;
@@ -147,7 +153,7 @@ export default function DashboardPage() {
     return () => {
       active = false;
     };
-  }, [financialRange]);
+  }, [financialRange, liveKey]);
 
   const newLeads = summary?.newLeads ?? leads.filter((l) => l.status === "New").length;
   const totalLeadsCount = summary?.totalLeads ?? leadStats?.total ?? leads.length;

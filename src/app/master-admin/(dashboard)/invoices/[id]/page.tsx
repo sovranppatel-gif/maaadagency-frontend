@@ -16,6 +16,7 @@ import {
   type InvoiceDetailResponse,
 } from "@/lib/api/bills";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { useLiveSync } from "@/lib/live-sync";
 
 function formatINR(paise: number) {
   return `₹${(Number(paise || 0) / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
@@ -60,6 +61,10 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
       });
     return () => { active = false; };
   }, [id]);
+
+  useLiveSync(["bills", "invoices", "payments", "works"], () => {
+    void reload();
+  });
 
   async function runAction(action: () => Promise<unknown>, successMessage: string) {
     setSaving(true);

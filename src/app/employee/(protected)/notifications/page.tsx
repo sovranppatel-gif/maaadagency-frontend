@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/master-admin/ui/EmptyState";
 import { PushNotificationCard } from "@/components/notifications/PushNotificationCard";
 import { getNotificationsPage, markAllRead, markRead } from "@/lib/api/notifications";
 import { formatDateTime, timeAgo } from "@/lib/format";
+import { useLiveRefreshKey } from "@/lib/live-sync";
 import { cn } from "@/lib/utils";
 import type { AppNotification, NotificationCategory } from "@/lib/types";
 
@@ -32,6 +33,7 @@ export default function EmployeeNotificationsPage() {
   const [savingId, setSavingId] = useState("");
   const [savingAll, setSavingAll] = useState(false);
   const [error, setError] = useState("");
+  const liveKey = useLiveRefreshKey(["notifications", "leads", "works", "quotations", "deliveries", "feedback", "complaints", "payments"]);
 
   useEffect(() => {
     let active = true;
@@ -57,7 +59,7 @@ export default function EmployeeNotificationsPage() {
     return () => {
       active = false;
     };
-  }, [page, category, readFilter]);
+  }, [page, category, readFilter, liveKey]);
 
   function reloadAfterFilter(update: () => void) {
     setPage(1);

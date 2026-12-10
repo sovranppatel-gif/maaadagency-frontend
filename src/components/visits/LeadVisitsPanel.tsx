@@ -5,6 +5,7 @@ import { CalendarClock, Loader2, MapPin, Plus, Video } from "lucide-react";
 import { Card } from "@/components/master-admin/ui/Card";
 import { getLeadVisits, visitOutcomeLabel, visitTypeLabel } from "@/lib/api/visits";
 import { formatDateTime } from "@/lib/format";
+import { useLiveSync } from "@/lib/live-sync";
 import { cn } from "@/lib/utils";
 import type { Employee, LeadVisit } from "@/lib/types";
 import { VisitStatusBadge } from "./VisitStatusBadge";
@@ -41,6 +42,10 @@ export function LeadVisitsPanel({
   const [cancelTarget, setCancelTarget] = useState<LeadVisit | null>(null);
   const onVisitsChangeRef = useRef(onVisitsChange);
   const [nowMs, setNowMs] = useState<number | null>(null);
+
+  useLiveSync(["visits", "leads"], () => {
+    setRefreshKey((k) => k + 1);
+  });
 
   useEffect(() => {
     onVisitsChangeRef.current = onVisitsChange;

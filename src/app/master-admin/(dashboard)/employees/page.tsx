@@ -9,6 +9,7 @@ import { Card } from "@/components/master-admin/ui/Card";
 import { useToast } from "@/components/master-admin/ui/ToastProvider";
 import { useAuth } from "@/lib/auth-context";
 import { useDirectory } from "@/lib/directory";
+import { useLiveSync } from "@/lib/live-sync";
 import {
   createEmployee,
   deactivateEmployee,
@@ -37,6 +38,10 @@ export default function EmployeesPage() {
   const [editTarget, setEditTarget] = useState<Employee | null>(null);
   const { push } = useToast();
   const canManage = user?.role === "MASTER_ADMIN" || user?.role === "ADMIN";
+
+  useLiveSync(["employees", "works", "leads"], () => {
+    setVersion((current) => current + 1);
+  });
 
   useEffect(() => {
     if (!canManage) return;

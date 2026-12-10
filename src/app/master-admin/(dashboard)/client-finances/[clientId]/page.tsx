@@ -12,6 +12,7 @@ import {
   type ClientFinancePromise,
 } from "@/lib/api/clientFinances";
 import { createPaymentPromise, updatePaymentPromise } from "@/lib/api/payments";
+import { useLiveSync } from "@/lib/live-sync";
 import { formatDate, formatDateTime } from "@/lib/format";
 
 function formatINR(paise: number) {
@@ -65,6 +66,10 @@ export default function ClientFinanceDetailPage({ params }: { params: Promise<{ 
       });
     return () => { active = false; };
   }, [clientId]);
+
+  useLiveSync(["client-finances", "payments", "bills", "receipts", "works"], () => {
+    void load();
+  });
 
   async function savePromise(event: FormEvent) {
     event.preventDefault();
